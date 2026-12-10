@@ -1,0 +1,21 @@
+{
+  "name": "liao-heritage",
+  "version": "3.0.0",
+  "private": true,
+  "description": "辽韵 · 辽宁文化互动体验应用（三级项目）—— 原生 HTML5/CSS3/JS + Node.js + Express + MySQL 前后端分离网站",
+  "main": "backend/app.js",
+  "scripts": {
+    "start": "node backend/app.js"
+  },
+  "author": "王传淞 810-wcs",
+  "license": "MIT",
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "dependencies": {
+    "cors": "^2.8.6",
+    "dotenv": "^18.0.10",
+    "express": "^4.22.3",
+    "mysql2": "^3.26.1"
+  }
+}

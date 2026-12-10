@@ -1,0 +1,48 @@
+{
+  "name": "辽韵 · 辽宁文化互动体验",
+  "short_name": "辽韵",
+  "description": "探索辽宁非遗、景点、美食、民俗的互动文化体验应用",
+  "start_url": "./premium.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#1a0808",
+  "theme_color": "#8B1A1A",
+  "lang": "zh-CN",
+  "dir": "ltr",
+  "categories": ["education", "culture", "lifestyle"],
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "icon.svg",
+      "sizes": "192x192 512x512",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "非遗瑰宝",
+      "short_name": "辽韵",
+      "description": "探索满族剪纸、皮影戏、二人转等辽宁非遗",
+      "url": "./premium.html?page=yun"
+    },
+    {
+      "name": "文化地图",
+      "short_name": "地图",
+      "description": "在地图上探索辽宁文化景点",
+      "url": "./premium.html?page=map"
+    },
+    {
+      "name": "文化答题",
+      "short_name": "答题",
+      "description": "闯关挑战辽宁文化知识",
+      "url": "./premium.html?page=quiz"
+    }
+  ]
+}

@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<!--
+  辽韵 · 辽宁文化互动体验应用 —— 注册页（必选页面）
+  姓名：王传淞（wcs-810）｜学号：810｜时间：2026-12-07｜大模型：DeepSeek-V4.1-Flash
+-->
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>辽韵 · 注册</title>
+  <link rel="stylesheet" href="css/wangchuansong.css">
+</head>
+<body>
+  <div class="wcs_page">
+    <header class="wcs_header">
+      <button class="wcs_header_back" onclick="location.href='login.html'"><svg class="wcs_icon"><use href="#wcs_ic-back"></use></svg></button>
+      <div class="wcs_header_title">注册</div>
+    </header>
+
+    <main class="wcs_auth_wrap">
+      <div class="wcs_card wcs_auth_card">
+        <div class="wcs_auth_title">创建账号</div>
+        <div class="wcs_auth_sub">注册后即可登录体验全部功能</div>
+
+        <form class="wcs_auth_form" novalidate>
+          <div class="wcs_form_group">
+            <label class="wcs_label">用户名</label>
+            <input class="wcs_input" type="text" name="username" placeholder="3-16 位字母、数字或下划线" autocomplete="username">
+            <div class="wcs_error">用户名须为 3-16 位字母、数字或下划线</div>
+          </div>
+          <div class="wcs_form_group">
+            <label class="wcs_label">昵称</label>
+            <input class="wcs_input" type="text" name="nickname" placeholder="选填，默认为用户名">
+          </div>
+          <div class="wcs_form_group">
+            <label class="wcs_label">密码</label>
+            <input class="wcs_input" type="password" name="password" placeholder="至少 6 位" autocomplete="new-password">
+            <div class="wcs_error">密码长度至少 6 位</div>
+          </div>
+          <div class="wcs_form_group">
+            <label class="wcs_label">确认密码</label>
+            <input class="wcs_input" type="password" name="confirm" placeholder="再次输入密码" autocomplete="new-password">
+            <div class="wcs_error">两次输入的密码不一致</div>
+          </div>
+          <button type="submit" class="wcs_btn wcs_btn_primary wcs_btn_block">注 册</button>
+        </form>
+
+        <div style="text-align:center;margin-top:16px;font-size:13px;color:rgba(245,240,232,.55);">
+          已有账号？<a href="login.html" style="color:#d4a574;">返回登录</a>
+        </div>
+      </div>
+    </main>
+
+    <footer class="wcs_footer">
+      <div class="wcs_brand">辽韵 · 辽宁文化互动体验应用</div>
+      <div>传承 · 智绘 · 融合 ｜ 学号姓名 810-wcs</div>
+    </footer>
+  </div>
+
+  <script src="js/common.js"></script>
+  <script src="js/register.js"></script>
+</body>
+</html>

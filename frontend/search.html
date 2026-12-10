@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<!--
+  辽韵 · 辽宁文化互动体验应用 —— 搜索结果页（自选页面）
+  姓名：王传淞（wcs-810）｜学号：810｜时间：2026-12-07｜大模型：DeepSeek-V4.1-Flash
+-->
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>辽韵 · 搜索</title>
+  <link rel="stylesheet" href="css/wangchuansong.css">
+</head>
+<body>
+  <div class="wcs_page">
+    <header class="wcs_header">
+      <div class="wcs_header_title">搜索</div>
+      <div class="wcs_header_sub">关键词搜索 · 历史记录</div>
+    </header>
+
+    <div class="wcs_searchbar">
+      <div class="wcs_search_input_wrap">
+        <svg class="wcs_icon"><use href="#wcs_ic-search"></use></svg>
+        <input class="wcs_search_input" type="text" placeholder="搜索：剪纸 / 山 / 锅包肉…">
+        <button class="wcs_btn wcs_btn_primary wcs_btn_sm">搜索</button>
+      </div>
+      <div class="wcs_history" style="margin-top:10px;"></div>
+    </div>
+
+    <main class="wcs_main">
+      <div class="wcs_list"></div>
+      <div class="wcs_pagination"></div>
+    </main>
+
+    <footer class="wcs_footer">
+      <div class="wcs_brand">辽韵 · 辽宁文化互动体验应用</div>
+      <div>传承 · 智绘 · 融合 ｜ 学号姓名 810-wcs</div>
+    </footer>
+
+    <nav class="wcs_bottomnav">
+      <a class="wcs_navitem" href="index.html"><svg class="wcs_icon"><use href="#wcs_ic-home"></use></svg><span class="wcs_navlabel">首页</span></a>
+      <a class="wcs_navitem" href="list.html"><svg class="wcs_icon"><use href="#wcs_ic-grid"></use></svg><span class="wcs_navlabel">列表</span></a>
+      <a class="wcs_navitem wcs_active" href="search.html"><svg class="wcs_icon"><use href="#wcs_ic-search"></use></svg><span class="wcs_navlabel">搜索</span></a>
+      <a class="wcs_navitem" href="profile.html"><svg class="wcs_icon"><use href="#wcs_ic-user"></use></svg><span class="wcs_navlabel">我的</span></a>
+    </nav>
+  </div>
+
+  <script src="js/common.js"></script>
+  <script src="js/search.js"></script>
+</body>
+</html>

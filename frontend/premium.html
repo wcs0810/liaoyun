@@ -1,0 +1,3617 @@
+<!DOCTYPE html>
+<!--
+  辽韵 · 辽宁文化互动体验应用 —— 主应用页（原生 HTML/CSS/JS 单文件 SPA）
+  姓名：王传淞（wcs-810）｜学号：810｜时间：2026-12-07｜大模型：DeepSeek-V4.1-Flash
+  技术栈：原生 HTML5 + CSS3 + JavaScript（ES6+），无 React / 无 CSS 框架 / 无 CDN；
+  本地资源：无第三方库（立体展示 / 地图 / 小游戏均为原生实现）｜地图瓦片 images/tiles/（本地离线）
+  3D 展示：原生 CSS transform-3D 引擎（本文件内自研，无第三方引擎依赖）
+  地图与互动玩法：原生 Canvas 2D（本文件内自研，无 Leaflet / Three.js 依赖）
+-->
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' data: blob:; connect-src 'self' blob: data:; worker-src 'self' blob:; manifest-src 'self'; base-uri 'none'; object-src 'none'">
+  <meta name="description" content="辽韵·辽宁文化互动体验 - 传承 · 智绘 · 融合">
+  <meta name="theme-color" content="#0E1B2A">
+  <title>辽韵 · 辽宁文化互动体验</title>
+  <style>
+    /* ============ 王传淞（wcs-810）全局设计系统 ============ */
+    :root {
+      --wcs_dark: #0E1B2A;
+      --wcs_deep: #0a1520;
+      --wcs_gold: #D4A574;
+      --wcs_gold_soft: #E8C9A0;
+      --wcs_red: #C8102E;
+      --wcs_light: #F5E6D3;
+      --wcs_ink: #1a1a1a;
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body { height: 100%; overflow: hidden; }
+    body {
+      font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: var(--wcs_dark);
+      color: var(--wcs_light);
+    }
+    .wcs_scroll_container { position: absolute; inset: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding-bottom: 6rem; scrollbar-width: none; }
+    .wcs_scroll_container::-webkit-scrollbar { display: none; }
+    .wcs_gold_text {
+      background: linear-gradient(135deg, #E8C9A0, #D4A574, #E8C9A0);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+    }
+    .wcs_glass {
+      background: rgba(255, 255, 255, 0.05);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    .wcs_btn_press { transition: transform 0.1s ease; }
+    .wcs_btn_press:active { transform: scale(0.96); }
+    @keyframes wcsFadeInUp { from { opacity: 0; transform: translateY(30px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes wcsScaleIn { from { opacity: 0; transform: scale(0.8); } to { opacity: 1; transform: scale(1); } }
+    @keyframes wcsFloatUp { 0% { transform: translateY(0); opacity: 0; } 30% { opacity: 0.9; } 100% { transform: translateY(-60px); opacity: 0; } }
+    @keyframes wcsPulse { 0%, 100% { opacity: 0.35; } 50% { opacity: 0.7; } }
+    .wcs_anim_up { animation: wcsFadeInUp 0.6s ease-out both; }
+    .wcs_anim_scale { animation: wcsScaleIn 0.8s ease-out both; }
+    .wcs_float_dot { position: absolute; border-radius: 50%; background: rgba(212,165,116,0.2); animation: wcsFloatUp 5s ease-in-out infinite; }
+    .wcs_skeleton { animation: wcsPulse 2s ease-in-out infinite; }
+    /* ============ 开屏 ============ */
+    .wcs_splash {
+      position: fixed; inset: 0; z-index: 200; background: radial-gradient(ellipse at center, #16283d 0%, var(--wcs_dark) 70%);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      transition: opacity 0.5s ease;
+    }
+    .wcs_splash.wcs_hide { opacity: 0; pointer-events: none; }
+    .wcs_splash_char {
+      font-family: 'STKaiti', 'KaiTi', serif; font-size: 96px; font-weight: 900;
+      background: linear-gradient(135deg, #E8C9A0, #D4A574, #E8C9A0);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      animation: wcsScaleIn 0.9s ease-out both;
+    }
+    .wcs_splash_title { letter-spacing: 0.6em; margin-top: 8px; font-size: 20px; color: rgba(212,165,116,0.9); animation: wcsFadeInUp 0.8s 0.3s ease-out both; }
+    /* ============ 首页 Hero ============ */
+    .wcs_hero { position: relative; height: 320px; overflow: hidden; }
+    .wcs_hero_3d { position: absolute; inset: 0; pointer-events: none; opacity: 0.5; }
+    .wcs_hero_glow_r { position: absolute; top: -80px; left: -80px; width: 256px; height: 256px; border-radius: 50%; background: rgba(200,16,46,0.15); filter: blur(60px); }
+    .wcs_hero_glow_g { position: absolute; bottom: -40px; right: -40px; width: 320px; height: 320px; border-radius: 50%; background: rgba(212,165,116,0.10); filter: blur(60px); }
+    .wcs_hero_center { position: relative; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; padding-top: 32px; padding-left: 24px; padding-right: 24px; }
+    .wcs_greeting { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; animation: wcsFadeInUp 0.6s ease-out both; }
+    .wcs_greeting span { color: rgba(212,165,116,0.9); font-size: 14px; letter-spacing: 0.3em; }
+    .wcs_greeting svg { width: 16px; height: 16px; color: var(--wcs_gold); fill: currentColor; }
+    .wcs_yun_char { font-family: 'STKaiti', 'KaiTi', serif; font-size: 110px; font-weight: 900; line-height: 1; filter: drop-shadow(0 0 12px rgba(212,165,116,0.45)); animation: wcsScaleIn 0.8s 0.3s ease-out both; }
+    .wcs_yun_ring { position: absolute; width: 176px; height: 176px; border-radius: 50%; border: 2px solid rgba(212,165,116,0.3); top: 50%; left: 50%; transform: translate(-50%, -50%); }
+    .wcs_yun_box { position: relative; display: flex; align-items: center; justify-content: center; }
+    .wcs_slogan { margin-top: 8px; display: flex; align-items: center; gap: 24px; animation: wcsFadeInUp 0.6s 0.6s ease-out both; }
+    .wcs_slogan p { color: rgba(245,230,211,0.7); font-size: 12px; letter-spacing: 0.5em; font-weight: 300; }
+    .wcs_slogan_line { height: 1px; width: 48px; background: linear-gradient(to right, transparent, var(--wcs_gold)); }
+    .wcs_slogan_line.wcs_r { background: linear-gradient(to left, transparent, var(--wcs_gold)); }
+    /* ============ 搜索栏 ============ */
+    .wcs_search_wrap { padding: 0 24px; margin-top: -24px; position: relative; z-index: 20; }
+    .wcs_search {
+      display: flex; align-items: center; gap: 12px; padding: 12px 20px; border-radius: 999px;
+      background: rgba(255,255,255,0.05); backdrop-filter: blur(10px);
+      border: 1px solid rgba(212,165,116,0.3); box-shadow: 0 4px 24px rgba(0,0,0,0.35);
+    }
+    .wcs_search input { flex: 1; background: transparent; border: none; outline: none; color: var(--wcs_light); font-size: 14px; letter-spacing: 0.1em; }
+    .wcs_search input::placeholder { color: rgba(245,230,211,0.4); }
+    .wcs_search svg { width: 20px; height: 20px; color: var(--wcs_gold); flex-shrink: 0; }
+    .wcs_search_clear { background: none; border: none; color: rgba(245,230,211,0.5); font-size: 16px; cursor: pointer; }
+    .wcs_search_drop {
+      position: absolute; left: 24px; right: 24px; top: 64px; z-index: 40; border-radius: 16px;
+      background: rgba(16,28,42,0.97); border: 1px solid rgba(212,165,116,0.25);
+      box-shadow: 0 12px 40px rgba(0,0,0,0.6); overflow: hidden; display: none;
+    }
+    .wcs_search_drop.wcs_open { display: block; }
+    .wcs_search_item { display: flex; align-items: center; gap: 12px; padding: 10px 16px; cursor: pointer; border-bottom: 1px solid rgba(255,255,255,0.04); }
+    .wcs_search_item:last-child { border-bottom: none; }
+    .wcs_search_item img { width: 40px; height: 40px; border-radius: 10px; object-fit: cover; flex-shrink: 0; }
+    .wcs_search_item b { font-size: 13px; display: block; }
+    .wcs_search_item small { font-size: 11px; color: rgba(245,230,211,0.5); }
+    .wcs_search_cat { margin-left: auto; font-size: 10px; color: var(--wcs_gold); border: 1px solid rgba(212,165,116,0.35); border-radius: 999px; padding: 2px 8px; flex-shrink: 0; }
+    /* ============ 每日一宝 ============ */
+    .wcs_section { padding: 0 24px; margin-top: 24px; }
+    .wcs_daily { position: relative; border-radius: 16px; overflow: hidden; border: 1px solid rgba(212,165,116,0.3); box-shadow: 0 0 30px rgba(212,165,116,0.15); cursor: pointer; }
+    .wcs_daily img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+    .wcs_daily_mask { position: absolute; inset: 0; background: linear-gradient(to right, #160b14, rgba(14,27,42,0.85) 55%, rgba(14,27,42,0.35)); }
+    .wcs_daily_body { position: relative; display: flex; align-items: center; gap: 12px; padding: 16px; }
+    .wcs_daily_badge { font-size: 11px; font-weight: 700; color: var(--wcs_gold); letter-spacing: 0.2em; }
+    .wcs_daily_title { margin-top: 4px; font-size: 16px; font-weight: 700; }
+    .wcs_daily_sub { font-size: 12px; color: rgba(255,255,255,0.6); }
+    .wcs_daily_btn {
+      flex-shrink: 0; height: 36px; padding: 0 16px; border-radius: 999px; font-size: 12px; font-weight: 700; border: none; cursor: pointer;
+      background: linear-gradient(to right, var(--wcs_red), #7a0e20); color: #fff; box-shadow: 0 2px 10px rgba(200,16,46,0.5);
+    }
+    .wcs_daily_btn.wcs_done { background: rgba(255,255,255,0.1); color: rgba(255,255,255,0.5); border: 1px solid rgba(255,255,255,0.2); box-shadow: none; }
+    /* ============ 文化速览 ============ */
+    .wcs_section_title { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+    .wcs_section_title span { font-size: 13px; font-weight: 700; color: rgba(245,230,211,0.85); letter-spacing: 0.35em; }
+    .wcs_section_title i { flex: 1; height: 1px; background: linear-gradient(to right, rgba(212,165,116,0.4), transparent); }
+    .wcs_quick_scroll { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 8px; scrollbar-width: none; }
+    .wcs_quick_scroll::-webkit-scrollbar { display: none; }
+    .wcs_quick_card { flex-shrink: 0; width: 150px; border-radius: 14px; overflow: hidden; position: relative; height: 190px; cursor: pointer; border: 1px solid rgba(255,255,255,0.08); }
+    .wcs_quick_card img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform 0.3s ease; }
+    .wcs_quick_card:active img { transform: scale(1.06); }
+    .wcs_quick_mask { position: absolute; inset: 0; background: linear-gradient(to top, rgba(10,15,20,0.92) 0%, rgba(10,15,20,0.2) 55%, transparent 100%); }
+    .wcs_quick_info { position: absolute; left: 12px; right: 12px; bottom: 10px; }
+    .wcs_quick_tag { display: inline-block; font-size: 9px; color: var(--wcs_gold); border: 1px solid rgba(212,165,116,0.4); border-radius: 999px; padding: 1px 8px; margin-bottom: 5px; }
+    .wcs_quick_info h4 { font-size: 15px; font-weight: 700; }
+    .wcs_quick_info p { font-size: 10px; color: rgba(255,255,255,0.65); margin-top: 2px; letter-spacing: 0.05em; }
+    .wcs_quick_count { position: absolute; top: 10px; right: 10px; font-size: 11px; font-weight: 700; color: #fff; background: rgba(0,0,0,0.45); border-radius: 999px; padding: 2px 8px; }
+    /* ============ 板块宫格 ============ */
+    .wcs_grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .wcs_grid_card { position: relative; border-radius: 16px; overflow: hidden; height: 150px; cursor: pointer; border: 1px solid rgba(255,255,255,0.08); }
+    .wcs_grid_card img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform 0.3s ease; }
+    .wcs_grid_card:active img { transform: scale(1.06); }
+    .wcs_grid_mask { position: absolute; inset: 0; background: linear-gradient(to top, rgba(10,15,20,0.88) 0%, rgba(10,15,20,0.15) 60%, transparent 100%); }
+    .wcs_grid_info { position: absolute; left: 14px; bottom: 12px; right: 14px; }
+    .wcs_grid_info h4 { font-size: 17px; font-weight: 700; letter-spacing: 0.2em; }
+    .wcs_grid_info p { font-size: 10px; color: rgba(255,255,255,0.65); margin-top: 2px; letter-spacing: 0.1em; }
+    /* ============ 底部导航 ============ */
+    .wcs_bottomnav {
+      position: fixed; left: 0; right: 0; bottom: 0; z-index: 50; display: flex;
+      background: rgba(12,22,34,0.92); backdrop-filter: blur(14px);
+      border-top: 1px solid rgba(212,165,116,0.15); padding-bottom: env(safe-area-inset-bottom);
+    }
+    .wcs_navitem { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 10px 0 8px; cursor: pointer; background: none; border: none; color: rgba(245,230,211,0.45); }
+    .wcs_navitem svg { width: 22px; height: 22px; }
+    .wcs_navitem span { font-size: 10px; letter-spacing: 0.1em; }
+    .wcs_navitem.wcs_active { color: var(--wcs_gold); }
+    /* ============ Toast ============ */
+    .wcs_toast {
+      position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%) translateY(20px); z-index: 300;
+      background: rgba(16,28,42,0.95); border: 1px solid rgba(212,165,116,0.4); color: var(--wcs_light);
+      padding: 10px 20px; border-radius: 999px; font-size: 13px; opacity: 0; pointer-events: none;
+      transition: opacity 0.25s ease, transform 0.25s ease; max-width: 86vw; text-align: center;
+    }
+    .wcs_toast.wcs_show { opacity: 1; transform: translateX(-50%) translateY(0); }
+    /* ============ 板块页 ============ */
+    .wcs_cat_header {
+      position: sticky; top: 0; z-index: 30; display: flex; align-items: center; gap: 12px;
+      padding: 14px 16px; background: rgba(14,27,42,0.92); backdrop-filter: blur(12px);
+      border-bottom: 1px solid rgba(212,165,116,0.15);
+    }
+    .wcs_cat_back { width: 36px; height: 36px; border-radius: 50%; border: none; cursor: pointer; flex-shrink: 0; background: var(--wcs_red); color: #fff; font-size: 16px; display: flex; align-items: center; justify-content: center; }
+    .wcs_cat_header h2 { font-size: 18px; font-weight: 700; letter-spacing: 0.3em; }
+    .wcs_cat_header p { font-size: 10px; color: rgba(245,230,211,0.5); margin-top: 1px; letter-spacing: 0.05em; }
+    .wcs_cat_banner { margin: 16px 24px 0; height: 110px; border-radius: 14px; overflow: hidden; position: relative; border: 1px solid rgba(212,165,116,0.25); }
+    .wcs_cat_banner img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+    .wcs_cat_banner_mask { position: absolute; inset: 0; background: linear-gradient(to top, rgba(10,15,20,0.6), transparent 60%); }
+    .wcs_cat_chips { display: flex; gap: 6px; overflow-x: auto; padding: 16px 24px 0; scrollbar-width: none; }
+    .wcs_cat_chips::-webkit-scrollbar { display: none; }
+    .wcs_cat_chip { flex-shrink: 0; padding: 6px 14px; border-radius: 999px; font-size: 12px; cursor: pointer; border: 1px solid rgba(255,255,255,0.12); background: rgba(255,255,255,0.05); color: rgba(245,230,211,0.7); }
+    .wcs_cat_chip.wcs_on { background: linear-gradient(to right, var(--wcs_red), #7a0e20); color: #fff; border-color: transparent; font-weight: 700; }
+    .wcs_cat_sort { display: flex; align-items: center; gap: 6px; padding: 12px 24px 0; font-size: 12px; color: rgba(245,230,211,0.55); }
+    .wcs_cat_sort .wcs_cat_chip { padding: 4px 12px; font-size: 11px; }
+    .wcs_cat_sort .wcs_cat_count { margin-left: auto; }
+    .wcs_cat_grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 14px 24px 24px; }
+    .wcs_cat_card { border-radius: 12px; overflow: hidden; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); cursor: pointer; animation: wcsFadeInUp 0.5s ease-out both; }
+    .wcs_cat_card_img { position: relative; height: 100px; overflow: hidden; }
+    .wcs_cat_card_img img { width: 100%; height: 100%; object-fit: cover; }
+    .wcs_cat_card_body { padding: 10px 12px 12px; }
+    .wcs_cat_card_body h4 { font-size: 14px; font-weight: 700; }
+    .wcs_cat_card_body p { font-size: 10px; color: rgba(245,230,211,0.55); margin-top: 3px; line-height: 1.5; }
+    .wcs_cat_card_meta { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
+    .wcs_cat_card_meta span { font-size: 9px; padding: 2px 8px; border-radius: 999px; border: 1px solid rgba(212,165,116,0.35); color: var(--wcs_gold); }
+    .wcs_cat_card_play { margin-left: auto; width: 26px; height: 26px; border-radius: 50%; border: 1px solid rgba(212,165,116,0.4); background: rgba(212,165,116,0.12); color: var(--wcs_gold); font-size: 11px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+    /* ============ 弹层：详情底部抽屉 + 图文赏析 ============ */
+    .wcs_overlay { position: fixed; inset: 0; z-index: 90; background: rgba(0,0,0,0.7); backdrop-filter: blur(4px); animation: wcsFadeIn 0.25s ease both; }
+    @keyframes wcsFadeIn { from { opacity: 0; } to { opacity: 1; } }
+    .wcs_sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 95; background: #FDF8F0; color: var(--wcs_ink); border-radius: 24px 24px 0 0; max-height: 86vh; display: flex; flex-direction: column; animation: wcsSheetUp 0.3s ease both; }
+    @keyframes wcsSheetUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+    .wcs_sheet_scroll { overflow-y: auto; }
+    .wcs_sheet_img { position: relative; height: 200px; flex-shrink: 0; overflow: hidden; border-radius: 24px 24px 0 0; }
+    .wcs_sheet_img img { width: 100%; height: 100%; object-fit: cover; }
+    .wcs_sheet_img_mask { position: absolute; inset: 0; background: linear-gradient(to top, #FDF8F0 0%, rgba(253,248,240,0.3) 40%, transparent 70%); }
+    .wcs_fav_btn { position: absolute; top: 12px; right: 12px; width: 38px; height: 38px; border-radius: 50%; border: none; background: rgba(255,255,255,0.85); color: #C8102E; font-size: 18px; cursor: pointer; z-index: 2; box-shadow: 0 2px 10px rgba(0,0,0,0.2); }
+    .wcs_sheet_titlebox { position: absolute; left: 24px; right: 24px; bottom: 14px; z-index: 1; }
+    .wcs_sheet_titlebox h3 { font-size: 26px; font-weight: 900; font-family: 'STKaiti','KaiTi',serif; letter-spacing: 0.05em; }
+    .wcs_sheet_titlebox p { font-size: 12px; color: rgba(26,26,26,0.6); margin-top: 4px; }
+    .wcs_sheet_body { padding: 4px 24px 24px; overflow-y: auto; }
+    .wcs_sheet_desc { font-size: 13px; line-height: 1.9; color: rgba(26,26,26,0.8); text-align: justify; }
+    .wcs_sheet_stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 14px 0; }
+    .wcs_sheet_stat { background: rgba(58,124,165,0.06); border-radius: 10px; padding: 10px 0; text-align: center; }
+    .wcs_sheet_stat b { display: block; font-size: 16px; font-weight: 700; color: #2c6a8f; }
+    .wcs_sheet_stat span { display: block; font-size: 10px; color: rgba(26,26,26,0.5); margin-top: 2px; }
+    .wcs_sheet_tools { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; }
+    .wcs_tool_btn { display: flex; align-items: center; gap: 6px; padding: 7px 14px; border-radius: 999px; font-size: 12px; font-weight: 600; cursor: pointer; border: none; background: rgba(58,124,165,0.1); color: #2c6a8f; }
+    .wcs_tool_btn.wcs_speaking { background: #2c6a8f; color: #fff; }
+    .wcs_sheet_cta { width: 100%; padding: 12px 0; border-radius: 999px; border: none; font-size: 14px; font-weight: 700; cursor: pointer; color: #fff; background: linear-gradient(to right, var(--wcs_red), #7a0e20); box-shadow: 0 4px 16px rgba(200,16,46,0.4); }
+    .wcs_sheet_cta.wcs_ghost { background: rgba(255,255,255,0.08); color: var(--wcs_gold); border: 1px solid rgba(212,165,116,0.35); }
+    .wcs_sheet_cta_wrap { display: flex; gap: 10px; padding-bottom: calc(env(safe-area-inset-bottom) + 8px); }
+    .wcs_sheet_cta_wrap .wcs_sheet_cta { width: auto; flex: 1; }
+    /* 海报/长图弹层：安全居中（内容超高时不被裁切） */
+    .wcs_modal_scroll { margin: auto; width: 100%; }
+    .wcs_poster_btn { display: block; width: 100%; max-width: 320px; margin: 16px auto 0; padding: 12px 24px; border-radius: 999px; border: none; font-size: 13px; font-weight: 700; cursor: pointer; background: linear-gradient(to right, var(--wcs_red), #7a0e20); color: #fff; box-shadow: 0 4px 16px rgba(200,16,46,0.4); }
+    /* 深色弹层内按钮（测验结果页沿用） */
+    .wcs_sheet_btn { flex: 1; padding: 11px 0; border-radius: 999px; border: none; font-size: 13px; font-weight: 700; cursor: pointer; background: linear-gradient(to right, var(--wcs_red), #7a0e20); color: #fff; }
+    .wcs_sheet_btn.wcs_ghost { background: rgba(255,255,255,0.08); color: var(--wcs_gold); border: 1px solid rgba(212,165,116,0.35); }
+    .wcs_viewer { position: fixed; inset: 0; z-index: 100; background: rgba(0,0,0,0.96); display: flex; flex-direction: column; animation: wcsFadeIn 0.3s ease both; }
+    .wcs_viewer_head { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-bottom: 1px solid rgba(212,165,116,0.2); background: rgba(255,255,255,0.05); backdrop-filter: blur(10px); flex-shrink: 0; }
+    .wcs_viewer_head h3 { flex: 1; min-width: 0; font-size: 15px; font-weight: 700; letter-spacing: 0.05em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .wcs_viewer_head small { display: block; font-size: 10px; color: rgba(245,230,211,0.5); font-weight: 400; letter-spacing: 0.1em; }
+    .wcs_viewer_tag { flex-shrink: 0; font-size: 10px; font-weight: 700; color: var(--wcs_gold); border: 1px solid rgba(212,165,116,0.4); background: rgba(212,165,116,0.12); border-radius: 999px; padding: 3px 10px; }
+    .wcs_viewer_body { flex: 1; display: flex; align-items: center; justify-content: center; padding: 16px; overflow-y: auto; }
+    .wcs_viewer_card { width: 100%; max-width: 420px; }
+    .wcs_viewer_poster { position: relative; width: 100%; aspect-ratio: 16/9; border-radius: 14px; overflow: hidden; border: 1px solid rgba(212,165,116,0.3); background: var(--wcs_ink); box-shadow: 0 8px 40px rgba(0,0,0,0.6); }
+    .wcs_viewer_poster img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+    .wcs_viewer_poster_mask { position: absolute; inset: 0; background: linear-gradient(to top, rgba(0,0,0,0.6), transparent 50%); }
+    .wcs_viewer_badge { position: absolute; left: 12px; bottom: 10px; font-size: 10px; font-weight: 700; color: var(--wcs_gold); background: rgba(0,0,0,0.5); border: 1px solid rgba(212,165,116,0.3); border-radius: 999px; padding: 2px 10px; }
+    .wcs_viewer_divider { display: flex; align-items: center; gap: 12px; margin-top: 16px; }
+    .wcs_viewer_divider i { flex: 1; height: 1px; background: linear-gradient(to right, transparent, rgba(212,165,116,0.4)); }
+    .wcs_viewer_divider i.wcs_r { background: linear-gradient(to left, transparent, rgba(212,165,116,0.4)); }
+    .wcs_viewer_text { margin-top: 12px; font-size: 12px; line-height: 1.9; color: rgba(245,230,211,0.65); text-align: center; padding: 0 8px; }
+    .wcs_viewer_foot { margin-top: 14px; font-size: 10px; color: rgba(245,230,211,0.3); text-align: center; letter-spacing: 0.2em; padding-bottom: 8px; }
+    /* ============ 文化地图 ============ */
+    .wcs_map_view { position: absolute; inset: 0; bottom: calc(60px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; background: var(--wcs_dark); }
+    .wcs_map_chips { display: flex; gap: 6px; padding: 10px 16px; border-bottom: 1px solid rgba(255,255,255,0.05); overflow-x: auto; scrollbar-width: none; flex-shrink: 0; }
+    .wcs_map_chips::-webkit-scrollbar { display: none; }
+    .wcs_map_canvas { flex: 1; min-height: 0; width: 100%; position: relative; background: #0a1520; }
+    .wcs_marker { position: relative; width: 44px; height: 44px; }
+    .wcs_marker_pulse { position: absolute; inset: 0; border-radius: 50%; opacity: 0.25; animation: wcsPulse 1.5s ease-in-out infinite; }
+    .wcs_marker_dot {
+      position: absolute; top: 2px; left: 2px; width: 40px; height: 40px; border-radius: 50%;
+      border: 2.5px solid #fff; box-shadow: 0 2px 8px rgba(0,0,0,0.45); overflow: hidden;
+      background: var(--wcs_gold); display: flex; align-items: center; justify-content: center;
+    }
+    .wcs_marker_dot img { width: 100%; height: 100%; object-fit: cover; }
+    .wcs_map_info {
+      position: absolute; left: 16px; right: 16px; bottom: 16px; z-index: 60;
+      display: flex; gap: 12px; padding: 10px; border-radius: 14px; overflow: hidden;
+      background: rgba(16,29,46,0.96); backdrop-filter: blur(10px);
+      border: 1px solid rgba(212,165,116,0.3); box-shadow: 0 8px 30px rgba(0,0,0,0.5);
+      animation: wcsFadeInUp 0.3s ease both;
+    }
+    .wcs_map_info img { width: 76px; height: 76px; border-radius: 10px; object-fit: cover; flex-shrink: 0; }
+    .wcs_map_info_body { flex: 1; min-width: 0; }
+    .wcs_map_info_body h4 { font-size: 15px; font-weight: 700; }
+    .wcs_map_info_body p { font-size: 11px; color: rgba(245,230,211,0.6); margin-top: 3px; line-height: 1.5; }
+    .wcs_map_info_btn { margin-top: 8px; padding: 5px 14px; border-radius: 999px; border: 1px solid rgba(212,165,116,0.4); background: rgba(212,165,116,0.12); color: var(--wcs_gold); font-size: 11px; font-weight: 700; cursor: pointer; }
+    .wcs_map_info_close { flex-shrink: 0; width: 26px; height: 26px; border-radius: 50%; border: none; background: rgba(255,255,255,0.08); color: rgba(245,230,211,0.6); cursor: pointer; font-size: 13px; }
+    /* ---------- 原生 Canvas 地图引擎 ---------- */
+    .wcs_map_canvas_el { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+    .wcs_map_markers { position: absolute; inset: 0; pointer-events: none; }
+    .wcs_map_marker { position: absolute; left: 0; top: 0; padding: 0; border: none; background: none; pointer-events: auto; cursor: pointer; will-change: transform; }
+    .wcs_map_attr { position: absolute; right: 8px; bottom: 4px; font-size: 9px; color: rgba(245,230,211,0.32); pointer-events: none; }
+    .wcs_map_zoom { position: absolute; right: 10px; top: 10px; display: flex; flex-direction: column; gap: 6px; z-index: 5; }
+    .wcs_map_zoom_btn { width: 32px; height: 32px; border-radius: 9px; border: 1px solid rgba(212,165,116,0.35); background: rgba(14,27,42,0.82); color: var(--wcs_gold); font-size: 15px; line-height: 1; cursor: pointer; }
+    /* ============ 发现页与玩法（阶段4） ============ */
+    .wcs_discover { padding: 16px 24px 24px; }
+    .wcs_dcard { display: flex; gap: 14px; align-items: center; padding: 14px; border-radius: 16px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); margin-bottom: 12px; cursor: pointer; }
+    .wcs_dcard_img { width: 84px; height: 84px; border-radius: 12px; object-fit: cover; flex-shrink: 0; }
+    .wcs_dcard_body { flex: 1; min-width: 0; }
+    .wcs_dcard_body h4 { font-size: 16px; font-weight: 700; letter-spacing: 0.1em; }
+    .wcs_dcard_body p { font-size: 11px; color: rgba(245,230,211,0.55); margin-top: 4px; line-height: 1.6; }
+    .wcs_dcard_body span { display: inline-block; margin-top: 8px; font-size: 10px; color: var(--wcs_gold); border: 1px solid rgba(212,165,116,0.35); border-radius: 999px; padding: 2px 10px; }
+    .wcs_dcard_arrow { color: rgba(212,165,116,0.6); font-size: 20px; flex-shrink: 0; }
+    .wcs_modal { position: fixed; inset: 0; z-index: 110; background: rgba(0,0,0,0.92); display: flex; flex-direction: column; animation: wcsFadeIn 0.25s ease both; }
+    .wcs_modal_head { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-bottom: 1px solid rgba(212,165,116,0.2); flex-shrink: 0; }
+    .wcs_modal_head h3 { flex: 1; min-width: 0; font-size: 16px; font-weight: 700; letter-spacing: 0.1em; }
+    .wcs_modal_head small { display: block; font-size: 10px; color: rgba(245,230,211,0.5); font-weight: 400; margin-top: 2px; }
+    .wcs_game_box { flex: 1; position: relative; min-height: 0; }
+    .wcs_game_canvas { position: absolute; inset: 0; display: block; touch-action: none; }
+    .wcs_game_hint { padding: 10px 16px calc(env(safe-area-inset-bottom) + 10px); text-align: center; font-size: 11px; color: rgba(245,230,211,0.4); letter-spacing: 0.15em; flex-shrink: 0; }
+    /* ============ 文物修复师：任务台 / 残片托盘 / 结果面板 ============ */
+    .wcs_repair_body { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+    /* 修复台使用实底背景，避免发现页卡片透出干扰残片辨识 */
+    .wcs_modal_solid { background: #0a141f; }
+    .wcs_repair_home { flex: 1; overflow-y: auto; padding: 14px 18px calc(env(safe-area-inset-bottom) + 20px); -webkit-overflow-scrolling: touch; }
+    .wcs_repair_sec { font-size: 11px; letter-spacing: 0.22em; color: var(--wcs_gold); margin: 14px 0 10px; }
+    .wcs_repair_task { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px; margin-bottom: 10px; border-radius: 14px; border: 1px solid rgba(255,255,255,0.1); background: rgba(255,255,255,0.04); color: var(--wcs_light); text-align: left; cursor: pointer; }
+    .wcs_repair_task canvas { width: 52px; height: 52px; border-radius: 10px; background: rgba(212,165,116,0.08); flex-shrink: 0; }
+    .wcs_repair_task_body { flex: 1; min-width: 0; }
+    .wcs_repair_task_body b { font-size: 15px; letter-spacing: 0.08em; }
+    .wcs_repair_task_body small { display: block; font-size: 10px; color: rgba(245,230,211,0.45); margin-top: 3px; }
+    .wcs_repair_task_body em { display: block; font-size: 10px; font-style: normal; color: rgba(245,230,211,0.6); margin-top: 5px; }
+    .wcs_repair_task_body em.wcs_done_text { color: var(--wcs_gold); }
+    .wcs_repair_task_go { font-size: 11px; color: var(--wcs_gold); border: 1px solid rgba(212,165,116,0.35); border-radius: 999px; padding: 3px 10px; flex-shrink: 0; }
+    .wcs_repair_cert { border-radius: 14px; border: 1px solid rgba(212,165,116,0.28); background: rgba(212,165,116,0.07); padding: 12px 14px; }
+    .wcs_repair_cert b { font-size: 14px; color: var(--wcs_gold); letter-spacing: 0.1em; }
+    .wcs_repair_cert small { display: block; font-size: 10px; color: rgba(245,230,211,0.55); margin-top: 5px; line-height: 1.7; }
+    .wcs_repair_records { border-radius: 12px; border: 1px solid rgba(255,255,255,0.08); overflow: hidden; }
+    .wcs_repair_record { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 12px; font-size: 11px; border-bottom: 1px solid rgba(255,255,255,0.06); }
+    .wcs_repair_record:last-child { border-bottom: none; }
+    .wcs_repair_record_name { color: rgba(245,230,211,0.85); }
+    .wcs_repair_record_meta { color: rgba(245,230,211,0.45); font-size: 10px; white-space: nowrap; }
+    .wcs_repair_empty { padding: 12px; border-radius: 12px; border: 1px dashed rgba(212,165,116,0.28); font-size: 10px; color: rgba(245,230,211,0.45); line-height: 1.7; }
+    .wcs_repair_more { padding: 8px 2px 0; font-size: 10px; color: rgba(245,230,211,0.35); }
+    .wcs_repair_tray { position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; display: flex; justify-content: center; gap: 8px; padding: 8px 10px; }
+    .wcs_repair_shard { position: relative; width: 40px; height: 60px; padding: 0; border-radius: 8px; border: 1px solid rgba(212,165,116,0.45); background: rgba(245,230,211,0.07); cursor: grab; overflow: hidden; touch-action: none; flex-shrink: 0; }
+    .wcs_repair_shard canvas { width: 100%; height: 100%; display: block; }
+    .wcs_repair_shard b { position: absolute; right: 3px; bottom: 0; font-size: 9px; color: rgba(245,230,211,0.7); }
+    .wcs_repair_shard.wcs_used { opacity: 0.2; pointer-events: none; }
+    .wcs_repair_shard:focus-visible { outline: 2px solid var(--wcs_gold); outline-offset: 2px; }
+    .wcs_repair_ghost { position: fixed; left: 0; top: 0; z-index: 200; pointer-events: none; border-radius: 6px; border: 1px solid rgba(212,165,116,0.9); box-shadow: 0 12px 30px rgba(0,0,0,0.55); }
+    .wcs_repair_result { position: absolute; inset: 0; z-index: 3; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 24px; text-align: center; background: rgba(8,17,27,0.95); }
+    .wcs_repair_result_stars { font-size: 24px; letter-spacing: 8px; color: var(--wcs_gold); }
+    .wcs_repair_result h3 { font-size: 22px; letter-spacing: 0.24em; }
+    .wcs_repair_result p { font-size: 12px; color: rgba(245,230,211,0.7); line-height: 1.8; }
+    .wcs_repair_result_meta { color: rgba(245,230,211,0.55) !important; }
+    .wcs_repair_result_tip { color: var(--wcs_gold) !important; font-size: 11px !important; }
+    .wcs_repair_result_btns { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin-top: 8px; }
+    .wcs_repair_btn { padding: 9px 16px; border-radius: 999px; border: 1px solid var(--wcs_gold); background: var(--wcs_gold); color: #10161f; font-size: 12px; cursor: pointer; }
+    .wcs_repair_btn_ghost { background: transparent; color: var(--wcs_gold); }
+    .wcs_repair_fail { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 24px; text-align: center; color: rgba(245,230,211,0.6); font-size: 13px; line-height: 1.8; }
+    .wcs_repair_fail small { font-size: 10px; color: rgba(245,230,211,0.4); }
+    .wcs_quiz_body { flex: 1; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; }
+    .wcs_quiz_progress { font-size: 11px; color: var(--wcs_gold); letter-spacing: 0.2em; margin-bottom: 14px; }
+    .wcs_quiz_q { font-size: 17px; font-weight: 700; line-height: 1.7; }
+    .wcs_quiz_opts { margin-top: 18px; display: flex; flex-direction: column; gap: 10px; }
+    .wcs_quiz_opt { padding: 13px 16px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.12); background: rgba(255,255,255,0.04); color: var(--wcs_light); font-size: 14px; text-align: left; cursor: pointer; }
+    .wcs_quiz_opt.wcs_right { background: rgba(46,139,87,0.25); border-color: #2E8B57; color: #9fd6ab; }
+    .wcs_quiz_opt.wcs_wrong { background: rgba(200,16,46,0.25); border-color: var(--wcs_red); color: #f0a1ad; }
+    .wcs_quiz_result { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 20px; overflow-y: auto; justify-content: flex-start; }
+    .wcs_quiz_result::before, .wcs_quiz_result::after { content: ''; margin: auto; }
+    .wcs_quiz_score { font-size: 64px; font-weight: 900; }
+    .wcs_quiz_score small { font-size: 20px; }
+    .wcs_quiz_stars { font-size: 22px; letter-spacing: 6px; color: var(--wcs_gold); }
+    .wcs_quiz_share_card { max-width: 300px; border-radius: 14px; border: 1px solid rgba(212,165,116,0.4); box-shadow: 0 10px 40px rgba(0,0,0,0.6); overflow: hidden; }
+    .wcs_quiz_share_card canvas { width: 100%; display: block; }
+    .wcs_cal_body { flex: 1; overflow-y: auto; padding: 16px 20px; }
+    .wcs_cal_head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+    .wcs_cal_head b { font-size: 15px; letter-spacing: 0.15em; }
+    .wcs_cal_nav { width: 34px; height: 34px; border-radius: 50%; border: 1px solid rgba(212,165,116,0.35); background: rgba(212,165,116,0.08); color: var(--wcs_gold); font-size: 15px; cursor: pointer; }
+    .wcs_cal_grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; text-align: center; }
+    .wcs_cal_week { font-size: 10px; color: rgba(245,230,211,0.4); padding: 6px 0; }
+    .wcs_cal_day { aspect-ratio: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 13px; border-radius: 10px; color: rgba(245,230,211,0.75); position: relative; }
+    .wcs_cal_day.wcs_empty { visibility: hidden; }
+    .wcs_cal_day.wcs_today { border: 1px solid rgba(212,165,116,0.6); }
+    .wcs_cal_day.wcs_done { background: linear-gradient(135deg, rgba(200,16,46,0.55), rgba(122,14,32,0.55)); color: #fff; font-weight: 700; }
+    .wcs_cal_day.wcs_done::after { content: '✓'; position: absolute; top: 1px; right: 4px; font-size: 8px; color: #ffd27f; }
+    .wcs_cal_stat { display: flex; gap: 10px; margin-top: 16px; }
+    .wcs_cal_stat div { flex: 1; text-align: center; padding: 12px 0; border-radius: 12px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); }
+    .wcs_cal_stat b { display: block; font-size: 18px; color: var(--wcs_gold); }
+    .wcs_cal_stat span { font-size: 10px; color: rgba(245,230,211,0.5); }
+    /* ============ 个人中心与 AI 助手（阶段5） ============ */
+    .wcs_profile { padding: 16px 24px 24px; }
+    .wcs_user_card { display: flex; align-items: center; gap: 14px; padding: 18px; border-radius: 18px; background: linear-gradient(135deg, rgba(212,165,116,0.12), rgba(200,16,46,0.10)); border: 1px solid rgba(212,165,116,0.3); }
+    .wcs_avatar { width: 58px; height: 58px; border-radius: 50%; flex-shrink: 0; background: linear-gradient(135deg, var(--wcs_gold), #8a6d3b); display: flex; align-items: center; justify-content: center; font-family: 'STKaiti','KaiTi',serif; font-size: 28px; font-weight: 900; color: #fff; }
+    .wcs_user_info { flex: 1; min-width: 0; }
+    .wcs_user_info h4 { font-size: 17px; font-weight: 700; }
+    .wcs_user_info p { font-size: 11px; color: rgba(245,230,211,0.55); margin-top: 3px; }
+    .wcs_login_btn { flex-shrink: 0; padding: 8px 16px; border-radius: 999px; border: none; font-size: 12px; font-weight: 700; cursor: pointer; background: linear-gradient(to right, var(--wcs_red), #7a0e20); color: #fff; text-decoration: none; }
+    .wcs_stat_row { display: flex; gap: 10px; margin-top: 12px; }
+    .wcs_stat_row div { flex: 1; text-align: center; padding: 12px 0; border-radius: 12px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); }
+    .wcs_stat_row b { display: block; font-size: 18px; color: var(--wcs_gold); }
+    .wcs_stat_row span { font-size: 10px; color: rgba(245,230,211,0.5); }
+    .wcs_ai_card { margin-top: 16px; border-radius: 16px; border: 1px solid rgba(212,165,116,0.25); background: rgba(255,255,255,0.03); overflow: hidden; }
+    .wcs_ai_head { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid rgba(255,255,255,0.06); }
+    .wcs_ai_head h4 { flex: 1; font-size: 14px; letter-spacing: 0.1em; }
+    .wcs_ai_head span { font-size: 9px; color: var(--wcs_gold); border: 1px solid rgba(212,165,116,0.35); border-radius: 999px; padding: 2px 8px; }
+    .wcs_ai_msgs { height: 260px; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 8px; scrollbar-width: none; }
+    .wcs_ai_msgs::-webkit-scrollbar { display: none; }
+    .wcs_ai_bubble { max-width: 78%; padding: 9px 12px; border-radius: 12px; font-size: 12px; line-height: 1.7; }
+    .wcs_ai_bubble.wcs_u { align-self: flex-end; background: linear-gradient(135deg, rgba(212,165,116,0.85), #8a6d3b); color: #1a140c; border-bottom-right-radius: 3px; }
+    .wcs_ai_bubble.wcs_a { align-self: flex-start; background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.1); color: rgba(245,230,211,0.88); border-bottom-left-radius: 3px; }
+    .wcs_ai_input_row { display: flex; gap: 8px; padding: 10px 12px; border-top: 1px solid rgba(255,255,255,0.06); }
+    .wcs_ai_input { flex: 1; padding: 9px 14px; border-radius: 999px; border: 1px solid rgba(212,165,116,0.3); background: rgba(255,255,255,0.05); color: var(--wcs_light); font-size: 13px; outline: none; }
+    .wcs_ai_send { flex-shrink: 0; padding: 0 18px; border-radius: 999px; border: none; font-size: 12px; font-weight: 700; cursor: pointer; background: linear-gradient(to right, var(--wcs_red), #7a0e20); color: #fff; }
+    .wcs_link_card { display: flex; align-items: center; gap: 10px; margin-top: 12px; padding: 14px 16px; border-radius: 14px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); text-decoration: none; color: var(--wcs_light); }
+    .wcs_link_card h4 { font-size: 14px; }
+    .wcs_link_card p { font-size: 10px; color: rgba(245,230,211,0.5); margin-top: 2px; }
+    .wcs_link_arrow { margin-left: auto; color: rgba(212,165,116,0.6); font-size: 20px; }
+    /* ============ 3D 立体展示弹层（补丁2） ============ */
+    .wcs_3d_box { flex: 1; position: relative; min-height: 0; }
+    .wcs_3d_chips { display: flex; gap: 6px; overflow-x: auto; padding: 10px 14px; border-top: 1px solid rgba(255,255,255,0.06); flex-shrink: 0; scrollbar-width: none; }
+    .wcs_3d_chips::-webkit-scrollbar { display: none; }
+    .wcs_3d_chip { flex-shrink: 0; padding: 5px 12px; border-radius: 999px; font-size: 11px; cursor: pointer; border: 1px solid rgba(255,255,255,0.12); background: rgba(255,255,255,0.05); color: rgba(245,230,211,0.7); }
+    .wcs_3d_chip.wcs_on { background: rgba(212,165,116,0.2); border-color: rgba(212,165,116,0.6); color: var(--wcs_gold); font-weight: 700; }
+    .wcs_3d_info { padding: 10px 16px; background: rgba(255,255,255,0.03); border-top: 1px solid rgba(255,255,255,0.06); flex-shrink: 0; }
+    .wcs_3d_info h4 { font-size: 15px; font-weight: 700; letter-spacing: 0.05em; }
+    .wcs_3d_info .wcs_3d_meta { font-size: 10px; color: rgba(245,230,211,0.55); margin-top: 4px; line-height: 1.7; }
+    .wcs_3d_info .wcs_3d_history { font-size: 11px; color: rgba(245,230,211,0.75); margin-top: 6px; line-height: 1.8; text-align: justify; }
+    .wcs_3d_hotspots { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .wcs_3d_hotspot { font-size: 10px; padding: 4px 12px; border-radius: 999px; border: 1px solid rgba(212,165,116,0.35); background: rgba(212,165,116,0.08); color: var(--wcs_gold); cursor: pointer; }
+    .wcs_3d_hstext { margin-top: 8px; padding: 8px 12px; border-radius: 10px; background: rgba(212,165,116,0.08); border: 1px dashed rgba(212,165,116,0.4); font-size: 11px; line-height: 1.8; color: rgba(245,230,211,0.85); }
+    /* ---------- 本地 CSS 3D 文物引擎 ---------- */
+    .wcs_3d_stage { perspective: 900px; perspective-origin: 50% 46%; display: flex; align-items: center; justify-content: center; overflow: hidden; touch-action: none; }
+    .wcs_3d_world { position: absolute; left: 50%; top: 50%; width: 0; height: 0; transform-style: preserve-3d; }
+    .wcs_3d_world div { transform-style: preserve-3d; }
+    .wcs_3d_glow { position: absolute; width: 260px; height: 260px; border-radius: 50%; background: radial-gradient(circle, rgba(212,165,116,0.22), transparent 70%); }
+    .wcs_3d_shadow { position: absolute; bottom: 13%; width: 200px; height: 24px; border-radius: 50%; background: radial-gradient(ellipse, rgba(0,0,0,0.6), transparent 72%); }
+    /* ============ 收藏夹（补丁3） ============ */
+    .wcs_fav_grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+    .wcs_fav_card { position: relative; border-radius: 12px; overflow: hidden; border: 1px solid rgba(255,255,255,0.08); background: rgba(255,255,255,0.04); cursor: pointer; }
+    .wcs_fav_card img { width: 100%; height: 92px; object-fit: cover; display: block; }
+    .wcs_fav_card_body { padding: 8px 10px 10px; }
+    .wcs_fav_card_body h4 { font-size: 13px; font-weight: 700; }
+    .wcs_fav_card_body p { font-size: 9px; color: rgba(245,230,211,0.5); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .wcs_fav_remove { position: absolute; top: 8px; right: 8px; width: 26px; height: 26px; border-radius: 50%; border: none; background: rgba(0,0,0,0.5); color: #ff8a8a; font-size: 13px; cursor: pointer; }
+    .wcs_fav_empty { margin-top: 12px; padding: 26px 16px; text-align: center; border-radius: 14px; border: 1px dashed rgba(255,255,255,0.15); color: rgba(245,230,211,0.45); font-size: 12px; line-height: 1.8; }
+    /* ============ 速览抽屉与时间轴（阶段7.1） ============ */
+    .wcs_qv_photos { display: flex; gap: 8px; overflow-x: auto; margin: 14px 0; scrollbar-width: none; }
+    .wcs_qv_photos::-webkit-scrollbar { display: none; }
+    .wcs_qv_photo { flex-shrink: 0; width: 150px; }
+    .wcs_qv_photo img { width: 150px; height: 100px; object-fit: cover; border-radius: 10px; display: block; }
+    .wcs_qv_photo span { display: block; font-size: 9px; color: rgba(26,26,26,0.5); margin-top: 4px; text-align: center; }
+    .wcs_qv_feature { display: flex; gap: 10px; padding: 9px 0; border-bottom: 1px dashed rgba(26,26,26,0.12); }
+    .wcs_qv_feature b { flex-shrink: 0; font-size: 12px; color: #2c6a8f; }
+    .wcs_qv_feature span { font-size: 12px; color: rgba(26,26,26,0.7); line-height: 1.6; }
+    .wcs_qv_heading { font-size: 12px; font-weight: 700; color: rgba(26,26,26,0.55); letter-spacing: 0.2em; margin-top: 14px; }
+    .wcs_timeline { padding: 22px 20px 30px 22px; position: relative; overflow-y: auto; flex: 1; }
+    .wcs_tl_item { position: relative; padding: 0 0 22px 30px; border-left: 2px solid rgba(212,165,116,0.35); margin-left: 6px; }
+    .wcs_tl_item:last-child { border-left-color: transparent; }
+    .wcs_tl_dot { position: absolute; left: -9px; top: 4px; width: 16px; height: 16px; border-radius: 50%; background: var(--wcs_gold); border: 3px solid #16283d; }
+    .wcs_tl_year { display: inline-block; font-size: 10px; font-weight: 700; color: #fff; background: linear-gradient(to right, var(--wcs_red), #7a0e20); border-radius: 999px; padding: 2px 10px; margin-bottom: 8px; }
+    .wcs_tl_card { display: flex; gap: 12px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); border-radius: 14px; padding: 12px; }
+    .wcs_tl_card img { width: 84px; height: 84px; border-radius: 10px; object-fit: cover; flex-shrink: 0; }
+    .wcs_tl_card h4 { font-size: 15px; font-weight: 700; letter-spacing: 0.05em; }
+    .wcs_tl_card h4 small { display: block; font-size: 10px; color: var(--wcs_gold); font-weight: 400; margin-top: 2px; letter-spacing: 0.1em; }
+    .wcs_tl_card p { font-size: 11px; color: rgba(245,230,211,0.6); margin-top: 6px; line-height: 1.7; }
+    /* ============ 成就殿堂（阶段7.2） ============ */
+    .wcs_ach_summary { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: 14px; background: rgba(212,165,116,0.08); border: 1px solid rgba(212,165,116,0.3); margin-bottom: 14px; }
+    .wcs_ach_summary b { font-size: 30px; color: var(--wcs_gold); }
+    .wcs_ach_summary span { font-size: 11px; color: rgba(245,230,211,0.6); line-height: 1.7; }
+    .wcs_ach_grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .wcs_ach_badge { display: flex; gap: 10px; align-items: center; padding: 12px; border-radius: 14px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); }
+    .wcs_ach_badge .wcs_ach_icon { font-size: 26px; flex-shrink: 0; }
+    .wcs_ach_badge h5 { font-size: 13px; font-weight: 700; }
+    .wcs_ach_badge p { font-size: 9px; color: rgba(245,230,211,0.5); margin-top: 2px; line-height: 1.5; }
+    .wcs_ach_badge.wcs_locked { opacity: 0.45; filter: grayscale(1); }
+    /* ============ 占位视图 ============ */
+    .wcs_placeholder { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; color: rgba(245,230,211,0.45); }
+    .wcs_placeholder .wcs_char { font-family: 'STKaiti','KaiTi',serif; font-size: 56px; color: rgba(212,165,116,0.35); }
+    .wcs_bg_decor { position: absolute; inset: 0; opacity: 0.05; pointer-events: none; }
+    /* ============ 页脚 ============ */
+    .wcs_page_footer { padding: 10px 16px 0; text-align: center; font-size: 11px; color: rgba(245,230,211,0.35); line-height: 1.9; }
+    .wcs_page_footer .wcs_page_footer_brand { color: rgba(212,165,116,0.75); letter-spacing: 0.1em; }
+  </style>
+</head>
+<body>
+  <!-- ============ 开屏 ============ -->
+  <div id="wcs_splash" class="wcs_splash">
+    <div class="wcs_splash_char">韵</div>
+    <div class="wcs_splash_title">辽 韵</div>
+  </div>
+
+  <!-- ============ 应用视图 ============ -->
+  <div id="wcs_app" style="position:fixed;inset:0;">
+
+    <!-- 首页 -->
+    <main id="wcs_view_home" class="wcs_scroll_container" style="background: linear-gradient(to bottom, #0E1B2A, #0a1520 40%, #0E1B2A);">
+      <svg class="wcs_bg_decor" viewBox="0 0 400 200" preserveAspectRatio="none" style="width:100%;height:220px;">
+        <path d="M0 150 Q100 100 200 120 T400 100 L400 200 L0 200 Z" fill="#D4A574"></path>
+        <path d="M0 170 Q100 130 200 150 T400 130 L400 200 L0 200 Z" fill="#C8102E" opacity="0.5"></path>
+      </svg>
+      <div class="wcs_hero">
+        <div id="wcs_hero_3d" class="wcs_hero_3d" aria-hidden="true"></div>
+        <div class="wcs_hero_glow_r"></div>
+        <div class="wcs_hero_glow_g"></div>
+        <div id="wcs_float_dots"></div>
+        <div class="wcs_hero_center">
+          <div class="wcs_greeting">
+            <svg viewBox="0 0 24 24"><path d="M12 2L14.5 8.5L21 9L16.5 13.5L18 20L12 16.5L6 20L7.5 13.5L3 9L9.5 8.5Z"></path></svg>
+            <span id="wcs_greeting">下午好，品味文化</span>
+            <svg viewBox="0 0 24 24"><path d="M12 2L14.5 8.5L21 9L16.5 13.5L18 20L12 16.5L6 20L7.5 13.5L3 9L9.5 8.5Z"></path></svg>
+          </div>
+          <div class="wcs_yun_box">
+            <div class="wcs_yun_ring"></div>
+            <div class="wcs_yun_char wcs_gold_text" id="wcs_yun_char">韵</div>
+          </div>
+          <div class="wcs_slogan">
+            <div class="wcs_slogan_line"></div>
+            <p>探 索 千 年 辽 地 文 化</p>
+            <div class="wcs_slogan_line wcs_r"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="wcs_search_wrap">
+        <div class="wcs_search">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><path d="M21 21l-4.35-4.35"></path></svg>
+          <input id="wcs_search_input" type="text" placeholder="搜索非遗·景点·美食·民俗·速览·页面..." autocomplete="off">
+          <button id="wcs_search_clear" class="wcs_search_clear" style="display:none">✕</button>
+        </div>
+        <div id="wcs_search_drop" class="wcs_search_drop"></div>
+      </div>
+
+      <div class="wcs_section">
+        <div id="wcs_daily" class="wcs_daily wcs_btn_press" role="button" aria-label="每日一宝"></div>
+      </div>
+
+      <div class="wcs_section">
+        <div class="wcs_section_title"><span>文 化 速 览</span><i></i></div>
+        <div id="wcs_quick" class="wcs_quick_scroll"></div>
+      </div>
+
+      <div class="wcs_section" style="margin-top:24px;padding-bottom:20px;">
+        <div class="wcs_section_title"><span>四 大 板 块</span><i></i></div>
+        <div id="wcs_grid" class="wcs_grid"></div>
+      </div>
+
+      <footer class="wcs_page_footer">
+        <div class="wcs_page_footer_brand">辽韵 · 辽宁文化互动体验应用</div>
+        <div>传承 · 智绘 · 融合 ｜ 学号姓名 810-wcs</div>
+        <div>本网站为课程实验作品，图片、字体与地图瓦片均为本地资源</div>
+      </footer>
+    </main>
+
+    <!-- 板块页（阶段2） -->
+    <main id="wcs_view_cat" class="wcs_scroll_container" style="display:none;">
+      <header class="wcs_cat_header">
+        <button id="wcs_cat_back" class="wcs_cat_back wcs_btn_press" aria-label="返回首页">←</button>
+        <div style="flex:1;min-width:0;">
+          <h2 id="wcs_cat_title" class="wcs_gold_text">辽 景</h2>
+          <p id="wcs_cat_sub">山河壮美</p>
+        </div>
+      </header>
+      <div class="wcs_cat_banner">
+        <img id="wcs_cat_banner_img" src="" alt="">
+        <div class="wcs_cat_banner_mask"></div>
+      </div>
+      <div id="wcs_cat_chips" class="wcs_cat_chips"></div>
+      <div id="wcs_cat_sort" class="wcs_cat_sort"></div>
+      <div id="wcs_cat_grid" class="wcs_cat_grid"></div>
+    </main>
+
+    <!-- 发现（阶段4：互动玩法） -->
+    <main id="wcs_view_discover" class="wcs_scroll_container" style="display:none;">
+      <header class="wcs_cat_header">
+        <div style="flex:1;min-width:0;">
+          <h2 class="wcs_gold_text">发 现</h2>
+          <p>互动玩法 · 边玩边学辽文化</p>
+        </div>
+      </header>
+      <div class="wcs_discover">
+        <div class="wcs_dcard wcs_btn_press" id="wcs_dc_game">
+          <img class="wcs_dcard_img" src="images/img_067.jpg" alt="文物修复师">
+          <div class="wcs_dcard_body">
+            <h4>文物修复师</h4>
+            <p>3D 拖动拼合残片，亲手"修复"青铜鼎、玉龙等国宝文物</p>
+            <span id="wcs_dc_game_state">3D 互动游戏</span>
+          </div>
+          <div class="wcs_dcard_arrow">›</div>
+        </div>
+        <div class="wcs_dcard wcs_btn_press" id="wcs_dc_quiz">
+          <img class="wcs_dcard_img" src="images/img_077.jpg" alt="知识测验">
+          <div class="wcs_dcard_body">
+            <h4>知识测验</h4>
+            <p>5 道辽宁文化问答，生成成绩分享卡</p>
+            <span>答题 · Canvas 分享卡</span>
+          </div>
+          <div class="wcs_dcard_arrow">›</div>
+        </div>
+        <div class="wcs_dcard wcs_btn_press" id="wcs_dc_cal">
+          <img class="wcs_dcard_img" src="images/img_004.jpg" alt="打卡日历">
+          <div class="wcs_dcard_body">
+            <h4>打卡日历</h4>
+            <p>每日一宝连续打卡，点亮你的文化月历</p>
+            <span>月历 · 成就徽章</span>
+          </div>
+          <div class="wcs_dcard_arrow">›</div>
+        </div>
+        <div class="wcs_dcard wcs_btn_press" id="wcs_dc_timeline">
+          <img class="wcs_dcard_img" src="images/img_002.jpg" alt="文化时间轴">
+          <div class="wcs_dcard_body">
+            <h4>文化时间轴</h4>
+            <p>红山文化到当代，七段真实历史脉络一轴纵览</p>
+            <span>千年文脉 · 时间轴</span>
+          </div>
+          <div class="wcs_dcard_arrow">›</div>
+        </div>
+        <div class="wcs_dcard wcs_btn_press" id="wcs_dc_ach">
+          <img class="wcs_dcard_img" src="images/img_073.jpg" alt="成就殿堂">
+          <div class="wcs_dcard_body">
+            <h4>成就殿堂</h4>
+            <p>14 枚文化徽章：探索、收藏、答题、修复、打卡全记录</p>
+            <span>成就 · 徽章</span>
+          </div>
+          <div class="wcs_dcard_arrow">›</div>
+        </div>
+        <div class="wcs_dcard wcs_btn_press" id="wcs_dc_papercut">
+          <img class="wcs_dcard_img" src="images/img_075.jpg" alt="剪纸游戏">
+          <div class="wcs_dcard_body">
+            <h4>剪纸工坊</h4>
+            <p>3D 剪纸小游戏，指尖剪出红凤凰与满族图腾</p>
+            <span>3D 剪纸游戏</span>
+          </div>
+          <div class="wcs_dcard_arrow">›</div>
+        </div>
+        <div class="wcs_dcard wcs_btn_press" id="wcs_dc_report">
+          <img class="wcs_dcard_img" src="images/img_080.jpg" alt="探索报告">
+          <div class="wcs_dcard_body">
+            <h4>探索报告</h4>
+            <p>汇总你的探索足迹，生成专属长图报告</p>
+            <span>Canvas 长图 · 等级</span>
+          </div>
+          <div class="wcs_dcard_arrow">›</div>
+        </div>
+      </div>
+    </main>
+
+    <!-- 地图（阶段3） -->
+    <main id="wcs_view_map" class="wcs_map_view" style="display:none;">
+      <header class="wcs_cat_header">
+        <button id="wcs_map_back" class="wcs_cat_back wcs_btn_press" aria-label="返回首页">←</button>
+        <div style="flex:1;min-width:0;">
+          <h2 class="wcs_gold_text">文 化 地 图</h2>
+          <p id="wcs_map_sub">16 个文化地标 · 本地离线瓦片</p>
+        </div>
+      </header>
+      <div id="wcs_map_chips" class="wcs_map_chips"></div>
+      <div id="wcs_map_canvas" class="wcs_map_canvas"></div>
+      <div id="wcs_map_info" class="wcs_map_info" style="display:none;">
+        <img id="wcs_map_info_img" src="" alt="">
+        <div class="wcs_map_info_body">
+          <h4 id="wcs_map_info_name"></h4>
+          <p id="wcs_map_info_desc"></p>
+          <button id="wcs_map_info_btn" class="wcs_map_info_btn wcs_btn_press">查看详情</button>
+        </div>
+        <button id="wcs_map_info_close" class="wcs_map_info_close wcs_btn_press" aria-label="关闭信息卡">✕</button>
+      </div>
+    </main>
+
+    <!-- 我的（阶段5） -->
+    <main id="wcs_view_profile" class="wcs_scroll_container" style="display:none;">
+      <header class="wcs_cat_header">
+        <div style="flex:1;min-width:0;">
+          <h2 class="wcs_gold_text">我 的</h2>
+          <p>登录态 · AI 文化助手 · 个人数据</p>
+        </div>
+      </header>
+      <div class="wcs_profile">
+        <div class="wcs_user_card" id="wcs_user_card">
+          <div class="wcs_avatar">韵</div>
+          <div class="wcs_user_info">
+            <h4 id="wcs_user_name">未登录</h4>
+            <p id="wcs_user_sub">登录后解锁 AI 文化助手与个人数据</p>
+          </div>
+          <a class="wcs_login_btn" id="wcs_user_action" href="login.html?from=premium">登录 / 注册</a>
+        </div>
+        <div class="wcs_stat_row">
+          <div><b id="wcs_stat_days">0</b><span>打卡天数</span></div>
+          <div><b id="wcs_stat_streak">0</b><span>连续打卡</span></div>
+          <div><b id="wcs_stat_quiz">-</b><span>测验最佳</span></div>
+        </div>
+        <div class="wcs_section_title" style="margin-top:18px;"><span>我 的 收 藏</span><i></i></div>
+        <div id="wcs_fav_box"></div>
+        <div class="wcs_ai_card">
+          <div class="wcs_ai_head">
+            <h4 class="wcs_gold_text">AI 文化助手</h4>
+            <span id="wcs_ai_status">大模型 · 百炼</span>
+          </div>
+          <div class="wcs_ai_msgs" id="wcs_ai_msgs">
+            <div class="wcs_ai_bubble wcs_a">你好，我是辽韵 AI 文化助手～ 可以问我辽宁的风景、美食、民俗与非遗，例如"介绍一下沈阳故宫"。</div>
+          </div>
+          <div class="wcs_ai_input_row">
+            <input id="wcs_ai_input" class="wcs_ai_input" type="text" placeholder="输入想了解的文化问题…" autocomplete="off">
+            <button id="wcs_ai_send" class="wcs_ai_send wcs_btn_press">发送</button>
+          </div>
+        </div>
+        <a class="wcs_link_card" href="about.html">
+          <div style="flex:1;"><h4>关于辽韵</h4><p>项目介绍 · 技术栈 · 作者信息</p></div>
+          <div class="wcs_link_arrow">›</div>
+        </a>
+        <a class="wcs_link_card" href="profile.html">
+          <div style="flex:1;"><h4>个人中心（站点版）</h4><p>收藏 · 浏览历史 · 设置</p></div>
+          <div class="wcs_link_arrow">›</div>
+        </a>
+      </div>
+    </main>
+
+    <!-- 底部导航 -->
+    <nav class="wcs_bottomnav">
+      <button class="wcs_navitem wcs_active" data-view="home">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3l9 8h-3v9h-5v-6h-2v6H6v-9H3l9-8z"></path></svg>
+        <span>首页</span>
+      </button>
+      <button class="wcs_navitem" data-view="discover">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"></circle><path d="M15.5 8.5l-2 5-5 2 2-5 5-2z"></path></svg>
+        <span>发现</span>
+      </button>
+      <button class="wcs_navitem" data-view="map">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"></path><path d="M9 4v14M15 6v14"></path></svg>
+        <span>地图</span>
+      </button>
+      <button class="wcs_navitem" data-view="profile">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"></path></svg>
+        <span>我的</span>
+      </button>
+    </nav>
+  </div>
+
+  <div id="wcs_toast" class="wcs_toast" role="status"></div>
+
+  <script id="wcs_extra_data">window.wcs_extra = {"timeline":[{"era":"红山文化","year":"约公元前4700年","title":"中华文明曙光","desc":"牛河梁遗址发现女神庙、祭坛、积石冢，出土玉猪龙，将中华文明史提前1000年。","x":41.27,"y":119.8,"color":"from-amber-700 to-amber-900","img":"images/img_067.jpg"},{"era":"燕辽时期","year":"公元前7世纪","title":"燕国拓疆","desc":"燕昭王拓疆辽东，建辽东郡，沈阳郑家洼子出土青铜短剑墓。","x":41.8,"y":123.43,"color":"from-stone-700 to-stone-900","img":"images/img_068.jpg"},{"era":"辽金时期","year":"916-1234","title":"契丹崛起","desc":"耶律阿保机建立契丹国（辽朝），定都上京。辽阳成为东京道治所，东北文化鼎盛。","x":41.27,"y":123.17,"color":"from-yellow-700 to-yellow-900","img":"images/img_069.jpg"},{"era":"明代","year":"1368-1644","title":"辽东边墙","desc":"修筑辽东边墙防御，沈阳中卫城建立。广宁（北镇）成为辽东重镇。","x":41.8,"y":123.43,"color":"from-red-700 to-red-900","img":"images/img_070.jpg"},{"era":"清代","year":"1625-1911","title":"盛京肇基","desc":"努尔哈赤迁都沈阳，改名盛京。皇太极建沈阳故宫，满族文化形成并影响全国。","x":41.8,"y":123.43,"color":"from-amber-800 to-red-900","img":"images/img_071.jpg"},{"era":"近代","year":"1894-1949","title":"工业摇篮","desc":"日俄战争、九一八事变在此发生。新中国成立后，辽宁成为共和国工业长子，第一台机床、第一架飞机在此诞生。","x":41.8,"y":123.43,"color":"from-slate-700 to-slate-900","img":"images/img_072.jpg"},{"era":"当代","year":"1978至今","title":"文化复兴","desc":"非遗保护体系建立，满族剪纸、皮影等入选国家级名录。东北振兴战略推动文化创新发展。","x":41.8,"y":123.43,"color":"from-emerald-700 to-green-900","img":"images/img_073.jpg"}],"quick":[{"id":"museum","title":"博物馆","count":"4座","tag":"场馆打卡","subtitle":"辽沈文脉的珍藏现场","intro":"辽宁省博物馆是新中国第一座博物馆，与沈阳故宫博物院、旅顺博物馆、抗美援朝纪念馆等共同织就辽沈的博物馆矩阵——从史前玉器到清代宫廷旧藏，从翰墨丹青到近代记忆，一城多馆，纵览五千年。","background":"牛河梁红山文化遗址出土的玉猪龙将龙的图腾史前推千年，燕秦青铜短剑见证早期开发，辽代陶瓷与清代宫廷文物承载王朝记忆；近代抗美援朝往事与共和国工业摇篮的岁月，又为这里的展陈注入独有叙事。","features":[{"0":"镇馆之宝","1":"《簪花仕女图》《万岁通天帖》等国宝级书画齐聚辽博"},{"0":"红山玉器","1":"玉猪龙等史前重器，中华龙图腾的最早实物见证"},{"0":"清代宫廷","1":"沈阳故宫原藏宫廷文物体系完整，满韵清风扑面"},{"0":"近代记忆","1":"抗美援朝纪念馆铭刻保家卫国的英雄往事"}],"photos":[{"src":"images/img_067.jpg","cap":"牛河梁遗址 · 红山玉猪龙"},{"src":"images/img_068.jpg","cap":"燕国青铜短剑"},{"src":"images/img_012.jpg","cap":"岫岩玉雕造像"},{"src":"images/img_069.jpg","cap":"辽代契丹 · 宫阙马术"},{"src":"images/img_070.jpg","cap":"明代辽东边墙"},{"src":"images/img_072.jpg","cap":"共和国工业摇篮"}],"go":{"page":"timeline","label":"沿时间轴 · 探千年文脉"},"c":{"bar":"bg-liao-blue","text":"text-liao-blue","soft":"bg-liao-blue/10","grad":"from-blue-700 to-blue-900"}},{"id":"heritage","title":"非遗","count":"12+","tag":"匠心传承","subtitle":"活着的关东记忆","intro":"辽宁拥有多层级非遗代表性项目名录，涵盖传统技艺、戏剧曲艺与民俗节庆等门类——满族剪纸剪出关东风骨，凌源皮影灯下演尽千古事，海城高跷踩出黑土地的豪迈与幽默。","background":"多民族聚居塑造了辽宁非遗\"满韵清风\"的独特底色：满族民俗类项目数量居全国前列，辽西走廊是皮影、评书、大鼓等民间艺术的黄金传播带，匠心在师徒相承中生生不息。","features":[{"0":"满族剪纸","1":"不描不画、以剪代笔，民族图腾跃然纸上"},{"0":"辽西皮影","1":"雕刻、演唱、操纵三绝合一的灯影艺术"},{"0":"海城高跷","1":"扭、浪、逗、相合一，木棍上的东方芭蕾"},{"0":"玉雕煤精","1":"岫岩软玉与抚顺煤精，因材施艺的北方雕刻双璧"}],"photos":[{"src":"images/img_075.jpg","cap":"满族剪纸工坊"},{"src":"images/img_049.jpg","cap":"辽南皮影戏"},{"src":"images/img_044.jpg","cap":"海城高跷"},{"src":"images/img_013.jpg","cap":"满族刺绣"},{"src":"images/img_045.jpg","cap":"本溪评书"},{"src":"images/img_011.jpg","cap":"二人转"},{"src":"images/img_015.jpg","cap":"辽东鼓吹"}],"go":{"page":"yun","label":"走进辽韵 · 非遗瑰宝"},"c":{"bar":"bg-liao-red","text":"text-liao-red","soft":"bg-liao-red/10","grad":"from-liao-red to-red-800"}},{"id":"scenic","title":"景点","count":"8处","tag":"山河胜境","subtitle":"一宫两陵 山海边境","intro":"从世界文化遗产沈阳故宫出发，北望红海滩的猩红湿地，南探金石滩的海蚀奇观，东临鸭绿江的中朝边境——辽宁的风景版图在渤海之滨与辽东山地间徐徐铺展。","background":"清代入关前的都城遗迹\"一宫两陵\"、明代辽东边墙与近代边境史迹在此交织；本溪水洞、千山、凤凰山等名山溶洞则尽显北方少见的灵秀，构成人文与自然双线并行的格局。","features":[{"0":"沈阳故宫","1":"中国现存两大皇家宫殿建筑群之一，满清发祥地"},{"0":"本溪水洞","1":"数百万年形成的大型充水溶洞，可乘船探幽"},{"0":"盘锦红海滩","1":"碱蓬草染红滨海湿地的季节限定奇观"},{"0":"鸭绿江断桥","1":"弹痕犹存的抗美援朝历史见证"}],"photos":[{"src":"images/img_025.jpg","cap":"沈阳故宫"},{"src":"images/img_022.jpg","cap":"本溪水洞"},{"src":"images/img_023.jpg","cap":"盘锦红海滩"},{"src":"images/img_017.jpg","cap":"鸭绿江断桥"},{"src":"images/img_018.jpg","cap":"千山胜境"},{"src":"images/img_020.jpg","cap":"金石滩海蚀奇观"},{"src":"images/img_021.jpg","cap":"冰峪沟 · 北方小桂林"}],"go":{"page":"map","label":"打开地图 · 寻访胜景"},"c":{"bar":"bg-sky-500","text":"text-sky-600","soft":"bg-sky-50","grad":"from-sky-500 to-blue-700"}},{"id":"food","title":"美食","count":"6类","tag":"人间烟火","subtitle":"硬核关东味","intro":"辽菜以\"硬核\"著称：锅包肉酸甜酥脆，小鸡炖蘑菇浓香醇厚，锦州烧烤一签一世界，丹东黄蚬子鲜甜肥美——大口吃肉的关东豪情，就藏在每一张餐桌之上。","background":"辽菜深受满族食俗与鲁菜技法双重滋养，炖、酱、烤构成三大支柱；大连、丹东绵长的海岸线贡献顶级海味，满族茶点萨其马则把渔猎时代的甜香一直留到今天。","features":[{"0":"锅包肉","1":"百年东北名菜，辽沈馆子的看家功夫菜"},{"0":"小鸡炖蘑菇","1":"榛蘑入炖、粉条吸汁，东北四大炖之首"},{"0":"锦州烧烤","1":"\"万物皆可烤\"的东北烧烤重镇"},{"0":"萨其马","1":"满语原名的关东茶点，甜香里的民族记忆"}],"photos":[{"src":"images/img_029.jpg","cap":"锅包肉"},{"src":"images/img_037.jpg","cap":"小鸡炖蘑菇"},{"src":"images/img_033.jpg","cap":"锦州烧烤"},{"src":"images/img_032.jpg","cap":"萨其马 · 满族茶点"},{"src":"images/img_036.jpg","cap":"沟帮子熏鸡"},{"src":"images/img_039.jpg","cap":"丹东黄蚬子"},{"src":"images/img_034.jpg","cap":"大连焖子"}],"go":{"page":"wei","label":"品味辽味 · 舌尖记忆"},"c":{"bar":"bg-amber-600","text":"text-amber-700","soft":"bg-amber-50","grad":"from-amber-600 to-orange-700"}},{"id":"ethnic","title":"民族","count":"4+","tag":"多彩民族","subtitle":"满韵清风 多元共生","intro":"辽宁是满族的发祥地，蒙古族、朝鲜族、回族、锡伯族等世居于此——那达慕的赛马、端午的秋千、颁金节的歌舞，多元文化在节庆与烟火中交融共生。","background":"沈阳是清朝入关前的都城，抚顺新宾永陵供奉满族先祖；阜新草原延续着蒙古族那达慕传统，丹东江畔的朝鲜族村寨保留秋千、跳板等民俗，锡伯族西迁节则铭记万里戍边的家国记忆。","features":[{"0":"满族","1":"旗袍、萨其马与颁金节的故乡"},{"0":"蒙古族","1":"阜新草原那达慕上的赛马与摔跤"},{"0":"朝鲜族","1":"端午荡秋千、踩跳板的江畔风情"},{"0":"锡伯族","1":"西迁节铭记万里戍边的族群记忆"}],"photos":[{"src":"images/img_043.jpg","cap":"满族传统婚礼"},{"src":"images/img_066.jpg","cap":"蒙古族那达慕"},{"src":"images/img_042.jpg","cap":"朝鲜族端午"},{"src":"images/img_041.jpg","cap":"满族颁金节"},{"src":"images/img_048.jpg","cap":"满族祭祖"},{"src":"images/img_047.jpg","cap":"那达慕 · 博克"},{"src":"images/img_014.jpg","cap":"萨满祭祀"}],"go":{"page":"feng","label":"感受辽风 · 民俗风情"},"c":{"bar":"bg-emerald-600","text":"text-emerald-700","soft":"bg-emerald-50","grad":"from-emerald-600 to-emerald-800"}}]};</script>
+
+  <script id="wcs_cat_data">window.wcs_cat_data = {"scenery":[{"id":1,"name":"鸭绿江断桥","location":"丹东","desc":"见证历史的钢铁之桥","type":"历史遗迹","video":"BV1gc8Ez8EJT","image":"images/img_017.jpg"},{"id":2,"name":"千山风景区","location":"鞍山","desc":"东北第一名山，千山万壑","type":"自然风景","video":"BV1FDUrBgE2Q","image":"images/img_018.jpg"},{"id":3,"name":"凤凰山","location":"丹东","desc":"辽东第一名山","type":"自然风景","video":"BV1ehVozvEuN","image":"images/img_019.jpg"},{"id":4,"name":"金石滩","location":"大连","desc":"海上石林，地质奇观","type":"海滨风光","video":"BV1vDcezgEaw","image":"images/img_020.jpg"},{"id":5,"name":"冰峪沟","location":"大连","desc":"北方小桂林","type":"自然风景","video":"BV1osJEz2EYH","image":"images/img_021.jpg"},{"id":6,"name":"本溪水洞","location":"本溪","desc":"世界最长地下暗河","type":"地质奇观","video":"BV1NkexzJEqJ","image":"images/img_022.jpg"},{"id":7,"name":"红海滩","location":"盘锦","desc":"世界最大芦苇湿地","type":"生态奇观","video":"BV1wQt5ekEd1","image":"images/img_023.jpg"},{"id":8,"name":"沈阳棋盘山","location":"沈阳","desc":"都市休闲胜地","type":"人文景观","video":"BV19TxRz4E99","image":"images/img_024.jpg"},{"id":9,"name":"沈阳故宫","location":"沈阳","desc":"清代初期皇宫，世界遗产","type":"历史遗迹","video":"BV1fC8XeEEaR","image":"images/img_025.jpg"},{"id":10,"name":"老铁山","location":"大连","desc":"黄渤海分界线，候鸟天堂","type":"自然风景","video":"BV1934y1j79G","image":"images/img_026.jpg"},{"id":11,"name":"兴城古城","location":"葫芦岛","desc":"明代古城，宁远大捷之地","type":"历史遗迹","video":"BV1TA411D7ZV","image":"images/img_027.jpg"},{"id":12,"name":"青山沟","location":"丹东","desc":"神仙居住的地方","type":"自然风景","video":"BV1Wm3kz6ED1","image":"images/img_028.jpg"}],"food":[{"name":"锅包肉","origin":"沈阳","desc":"外酥里嫩，酸甜可口","spice":1,"video":"BV1VocSzHEoH","detail":"选用新鲜猪里脊肉，切片后裹上面粉油炸，再浇上酸甜酱汁，口感酥脆，是东北最具代表性的名菜之一。","image":"images/img_029.jpg"},{"name":"东北大拉皮","origin":"辽宁","desc":"爽滑Q弹，酱香浓郁","spice":0,"video":"BV1L6HSeLEbv","detail":"以马铃薯淀粉为原料制成的宽粉，搭配黄瓜丝、胡萝卜丝等蔬菜，淋上特制酱汁，清凉开胃。","image":"images/img_030.jpg"},{"name":"辽宁名饺","origin":"沈阳","desc":"老边饺子，百年传承","spice":0,"video":"BV1RK411R79A","detail":"老边饺子始于1829年，以皮薄馅大、鲜香味美著称，是沈阳最著名的老字号美食。","image":"images/img_031.jpg"},{"name":"满族萨其马","origin":"辽宁","desc":"宫廷点心，酥香甜蜜","spice":0,"video":"BV1oLnEz2E4Y","detail":"萨其马是满族传统糕点，以鸡蛋、面粉、糖为主料，口感酥软香甜，曾是清代宫廷御用点心。","image":"images/img_032.jpg"},{"name":"锦州烧烤","origin":"锦州","desc":"闻名全国的烧烤之都","spice":2,"video":"BV1BjLQ67Eja","detail":"锦州烧烤以选料考究、腌制独特、烤工精湛而闻名，特别是烤羊腿、烤鸡翅堪称一绝。","image":"images/img_033.jpg"},{"name":"大连焖子","origin":"大连","desc":"海的味道，城市记忆","spice":0,"video":"BV1o1NNeLEQi","detail":"以红薯淀粉熬制而成的焖子，煎至金黄后淋上芝麻酱、酱油、辣椒油，是大连人最爱的街头小吃。","image":"images/img_034.jpg"},{"name":"老雪花啤酒","origin":"沈阳","desc":"辽沈大地的液体面包","spice":0,"video":"BV15habzqE3k","detail":"雪花啤酒诞生于1993年，是中国第一个全国性啤酒品牌，承载了几代沈阳人的记忆。","image":"images/img_035.jpg"},{"name":"沟帮子熏鸡","origin":"锦州","desc":"百年老字号，香飘百里","spice":1,"video":"BV11BZFYFECe","detail":"沟帮子熏鸡始创于1889年，选用优质土鸡，经十几种香料熏制而成，色泽金黄，味道醇厚。","image":"images/img_036.jpg"},{"name":"小鸡炖蘑菇","origin":"辽宁","desc":"东北名菜，鲜香浓郁","spice":0,"video":"BV1pg4y1z7Ti","detail":"选用东北特产榛蘑与散养小鸡同炖，汤汁浓郁，鸡肉鲜嫩，蘑菇滑润，是东北最具代表性的炖菜之一。","image":"images/img_037.jpg"},{"name":"猪肉炖粉条","origin":"辽宁","desc":"家常经典，软糯入味","spice":0,"video":"BV1ty6KYBEYz","detail":"东北四大炖之首，五花肉与粉条同炖，粉条吸满肉汁，软糯鲜香，是东北人冬日餐桌的必备菜。","image":"images/img_038.jpg"},{"name":"丹东黄蚬子","origin":"丹东","desc":"鲜美多汁，海味之首","spice":0,"video":"BV14o7h6jE3v","detail":"丹东特产黄蚬子，肉质鲜嫩，可清蒸、爆炒、烧烤，尤以碳烤最为经典，是丹东海鲜的金字招牌。","image":"images/img_039.jpg"},{"name":"沈阳回头","origin":"沈阳","desc":"清真名吃，外酥里嫩","spice":0,"video":"BV1mntferEsa","detail":"沈阳回头是清真食品，形如长方形饺子，煎至金黄酥脆，馅料鲜香，是沈阳最具特色的小吃之一。","image":"images/img_040.jpg"}],"folk":[{"name":"满族颁金节","date":"农历十月十三","desc":"满族族庆之日，纪念满族命名的节日","gradient":"from-red-700 to-red-900","video":"BV1MUSyBAE7m","image":"images/img_041.jpg"},{"name":"朝鲜族端午","date":"农历五月初五","desc":"流龙舟、荡秋千、踏草","gradient":"from-blue-700 to-blue-900","video":"BV1nYji6LELc","image":"images/img_042.jpg"},{"name":"满族婚俗","date":"传统礼节","desc":"跨火盆、拜天地、坐帐","gradient":"from-pink-700 to-red-800","video":"BV1DM4AeEEs4","image":"images/img_043.jpg"},{"name":"海城高跷","date":"节庆表演","desc":"国家级非物质文化遗产","gradient":"from-amber-600 to-orange-800","video":"BV1Bp421R7bm","image":"images/img_044.jpg"},{"name":"本溪评书","date":"日常演出","desc":"北方评书重要流派","gradient":"from-stone-700 to-amber-900","video":"BV1EJ4m1j7tC","image":"images/img_045.jpg"},{"name":"东北大秧歌","date":"节庆庙会","desc":"热烈欢快的民俗舞蹈","gradient":"from-emerald-700 to-green-900","video":"BV1CPFZexEbt","image":"images/img_046.jpg"},{"name":"蒙古族那达慕","date":"农历七八月","desc":"摔跤、赛马、射箭的传统盛会","gradient":"from-amber-700 to-amber-900","video":"BV14XKw6TEjZ","image":"images/img_047.jpg"},{"name":"满族祭祖","date":"春秋大祭","desc":"缅怀祖先，传承家族文化","gradient":"from-slate-700 to-red-900","video":"BV1ySvBBKEnB","image":"images/img_048.jpg"},{"name":"辽南皮影","date":"节庆演出","desc":"辽南地区独特的皮影艺术","gradient":"from-orange-700 to-red-800","video":"BV1tX4y1o7oJ","image":"images/img_049.jpg"},{"name":"满族冰嬉","date":"冬季冰上运动","desc":"清代宫廷冰上体育活动","gradient":"from-cyan-700 to-blue-900","video":"BV1PrUrBjE17","image":"images/img_050.jpg"}],"heritage":[{"key":"paperCutting","title":"满族剪纸","subtitle":"指尖上的千年艺术","desc":"满族剪纸流传于辽宁岫岩、新宾等地，以其粗犷豪放、风格独特著称。题材多以满族神话、萨满崇拜、花鸟鱼虫为主，2008年被列入国家级非物质文化遗产名录。","elements":["凤凰","牡丹","云龙","喜鹊","双鱼"],"video":"BV1HB3ZepEWk","image":"images/img_009.jpg"},{"key":"shadowPlay","title":"辽西皮影","subtitle":"灯光下的古老传说","desc":"辽西皮影戏是国家级非物质文化遗产，以牛皮雕刻人物，在灯光下用兽皮影幕演出，融合了绘画、雕刻、戏剧等多种艺术形式，2011年被列入国家级非物质文化遗产名录。","elements":["武将","花旦","龙王","神仙"],"video":"BV1FN411t7Ce","image":"images/img_010.jpg"},{"key":"erRenZhuan","title":"二人转","subtitle":"东北大地上的说唱艺术","desc":"二人转是流行于东北三省的民间说唱艺术，俗称\"小秧歌\"、\"双玩艺\"。载歌载舞、幽默风趣，2006年被列入国家级非物质文化遗产名录。","elements":["旦角","丑角","手绢","扇子"],"video":"BV1XS421w7HM","image":"images/img_011.jpg"},{"key":"jade","title":"岫岩玉雕","subtitle":"玉润匠心，传承千年","desc":"岫岩是中国四大名玉之一——岫玉的主要产地，玉雕技艺精湛，作品题材广泛，从传统人物到现代抽象艺术均有涉猎，2008年被列入国家级非物质文化遗产名录。","elements":["玉佛","玉白菜","玉花鸟","玉茶具"],"video":"BV1LKGw6cE18","image":"images/img_012.jpg"},{"key":"embroidery","title":"满族刺绣","subtitle":"针线之间的民族记忆","desc":"满族刺绣是满族传统手工艺的代表，以针法细腻、色彩艳丽、纹样吉祥著称。常见于服饰、枕顶、帐幔之上，承载着满族人民的审美与信仰，2008年被列入国家级非物质文化遗产名录。","elements":["枕头顶","云肩","马褂","虎头鞋"],"video":"BV1wgXsBME8u","image":"images/img_013.jpg"},{"key":"shamanDance","title":"萨满舞","subtitle":"神秘的古老祭祀","desc":"萨满舞是满族、蒙古族等北方民族古老的祭祀舞蹈，源于原始萨满教信仰。舞者身着神服、手持神鼓，通过旋转变换姿态沟通天地，2011年被列入国家级非物质文化遗产名录。","elements":["神鼓","神帽","铜镜","腰铃"],"video":"BV1AP411m7Mm","image":"images/img_014.jpg"},{"key":"drumMusic","title":"辽东鼓乐","subtitle":"东北民间的鼓乐之声","desc":"辽东鼓乐是流行于辽宁东部地区的民间器乐形式，以唢呐、笙、管子、打击乐为主，曲调高亢明亮，常用于婚丧嫁娶、节庆庙会，2008年被列入国家级非物质文化遗产名录。","elements":["唢呐","笙","管子","大鼓"],"video":"BV1xY4y1C7VQ","image":"images/img_015.jpg"},{"key":"coalCarving","title":"抚顺煤精雕刻","subtitle":"黑金之上的艺术之花","desc":"抚顺煤精雕刻以当地特产煤精石为原料，质地细腻黝黑，宜于雕刻。作品题材有人物、动物、山水等，是抚顺独有的民间工艺，2008年被列入国家级非物质文化遗产名录。","elements":["煤精","人物雕","动物雕","山水雕"],"video":"BV12t411C7CR","image":"images/img_016.jpg"}]};</script>
+
+<script>
+'use strict';
+/* ============================================================
+ * 王传淞（wcs-810）—— 辽韵 · 辽宁文化互动体验（原生 SPA）
+ * 阶段1：应用外壳 + 首页（Hero 3D / 搜索 / 每日一宝 / 文化速览 / 板块宫格）
+ * ============================================================ */
+
+/* ---------- 数据：四大板块 ---------- */
+const wcs_categories = [
+  { id: 'yun',  name: '辽韵', sub: '非遗瑰宝', img: 'images/img_005.jpg' },
+  { id: 'jing', name: '辽景', sub: '山河壮美', img: 'images/img_006.jpg' },
+  { id: 'wei',  name: '辽味', sub: '美食记忆', img: 'images/img_007.jpg' },
+  { id: 'feng', name: '辽风', sub: '民俗风采', img: 'images/img_008.jpg' }
+];
+
+/* ---------- 数据：每日一宝候选（按日期轮换） ---------- */
+const wcs_daily_pool = [
+  { title: '满族剪纸',   sub: '指尖上的千年艺术',        img: 'images/img_009.jpg' },
+  { title: '辽西皮影',   sub: '灯光下的古老传说',        img: 'images/img_076.jpg' },
+  { title: '二人转',     sub: '东北大地上的说唱艺术',    img: 'images/img_011.jpg' },
+  { title: '岫岩玉雕',   sub: '玉润匠心，传承千年',      img: 'images/img_012.jpg' },
+  { title: '满族刺绣',   sub: '针线之间的民族记忆',      img: 'images/img_013.jpg' },
+  { title: '萨满舞',     sub: '神秘的古老祭祀',          img: 'images/img_014.jpg' },
+  { title: '辽东鼓乐',   sub: '东北民间的鼓乐之声',      img: 'images/img_077.jpg' },
+  { title: '抚顺煤精雕刻', sub: '黑金之上的艺术之花',    img: 'images/img_016.jpg' }
+];
+
+/* ---------- 数据：文化速览 ---------- */
+const wcs_quick_data = [
+  { id: 'museum', title: '博物馆', count: '4座',  tag: '场馆打卡', sub: '辽沈文脉的珍藏现场',   img: 'images/img_067.jpg' },
+  { id: 'heritage', title: '非遗', count: '12+', tag: '匠心传承', sub: '活着的关东记忆',       img: 'images/img_075.jpg' },
+  { id: 'scenic', title: '景点',  count: '8处',  tag: '山河胜境', sub: '一宫两陵 山海边境',   img: 'images/img_025.jpg' },
+  { id: 'food', title: '美食',    count: '6类',  tag: '人间烟火', sub: '硬核关东味',           img: 'images/img_029.jpg' },
+  { id: 'ethnic', title: '民族',  count: '4+',   tag: '多彩民族', sub: '满韵清风 多元共生',   img: 'images/img_043.jpg' }
+];
+
+/* ---------- 工具 ---------- */
+const wcs_el = sel => document.querySelector(sel);
+function wcs_esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c])); }
+window.liaoToast = function (msg) {
+  const t = wcs_el('#wcs_toast');
+  t.textContent = msg;
+  t.classList.add('wcs_show');
+  clearTimeout(t.__timer);
+  t.__timer = setTimeout(() => t.classList.remove('wcs_show'), 2400);
+};
+
+/* ---------- 开屏 ---------- */
+(function () {
+  const splash = wcs_el('#wcs_splash');
+  setTimeout(() => splash.classList.add('wcs_hide'), 1400);
+})();
+
+/* ---------- 时段问候 ---------- */
+(function () {
+  const h = new Date().getHours();
+  const t = h < 6 ? '夜深了，愿你好梦' : h < 12 ? '早上好，开启探索' : h < 18 ? '下午好，品味文化' : '晚上好，沉浸辽韵';
+  wcs_el('#wcs_greeting').textContent = t;
+})();
+
+/* ---------- Hero 漂浮粒子 ---------- */
+(function () {
+  const box = wcs_el('#wcs_float_dots');
+  let html = '';
+  for (let i = 0; i < 8; i++) {
+    const size = 2 + (i % 3) * 2;
+    html += '<div class="wcs_float_dot" style="width:' + size + 'px;height:' + size + 'px;left:' + (i * 12 + 5) + '%;top:' + (i * 9 + 10) + '%;animation-delay:' + (i * 0.6) + 's;animation-duration:' + (4 + i % 3) + 's;"></div>';
+  }
+  box.innerHTML = html;
+})();
+
+/* ============================================================
+ * 本地 CSS 3D 文物引擎（原生 CSS transform 3D，零第三方库）
+ * 提供：文物数据 wcs_3d_models + 渲染器 wcs_3d_view
+ * ============================================================ */
+function wcs_3d_shade(hex, amt) {
+  const n = parseInt(hex.slice(1), 16);
+  const f = 1 + amt;
+  const c = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map(function (v) {
+    return Math.max(0, Math.min(255, Math.round(v * f)));
+  });
+  return 'rgb(' + c[0] + ',' + c[1] + ',' + c[2] + ')';
+}
+function wcs_3d_part(w, h, bg) {
+  const d = document.createElement('div');
+  d.style.cssText = 'position:absolute;left:0;top:0;width:' + w + 'px;height:' + h + 'px;margin-left:' +
+    (-w / 2) + 'px;margin-top:' + (-h / 2) + 'px;background:' + bg + ';';
+  return d;
+}
+function wcs_3d_at(node, x, y, z, rx, ry, rz) {
+  node.style.transform = 'translate3d(' + (x || 0) + 'px,' + (y || 0) + 'px,' + (z || 0) + 'px)' +
+    (rx ? ' rotateX(' + rx + 'deg)' : '') + (ry ? ' rotateY(' + ry + 'deg)' : '') + (rz ? ' rotateZ(' + rz + 'deg)' : '');
+  return node;
+}
+function wcs_3d_group(par) {
+  const g = document.createElement('div');
+  g.style.cssText = 'position:absolute;left:0;top:0;width:0;height:0;transform-style:preserve-3d;';
+  if (par) par.appendChild(g);
+  return g;
+}
+function wcs_3d_box(par, w, h, d, color, x, y, z) {
+  const g = wcs_3d_group(par);
+  wcs_3d_at(g, x, y, z);
+  g.appendChild(wcs_3d_at(wcs_3d_part(w, h, color), 0, 0, d / 2));
+  g.appendChild(wcs_3d_at(wcs_3d_part(w, h, wcs_3d_shade(color, -0.2)), 0, 0, -d / 2));
+  g.appendChild(wcs_3d_at(wcs_3d_part(d, h, wcs_3d_shade(color, -0.3)), w / 2, 0, 0, 0, 90));
+  g.appendChild(wcs_3d_at(wcs_3d_part(d, h, wcs_3d_shade(color, -0.36)), -w / 2, 0, 0, 0, -90));
+  g.appendChild(wcs_3d_at(wcs_3d_part(w, d, wcs_3d_shade(color, 0.24)), 0, -h / 2, 0, 90));
+  g.appendChild(wcs_3d_at(wcs_3d_part(w, d, wcs_3d_shade(color, -0.32)), 0, h / 2, 0, -90));
+  return g;
+}
+function wcs_3d_cyl(par, r, h, color, x, y, z, segs) {
+  segs = segs || 16;
+  const g = wcs_3d_group(par);
+  wcs_3d_at(g, x, y, z);
+  const chord = 2 * Math.PI * r / segs * 1.04;
+  for (let i = 0; i < segs; i++) {
+    const deg = i / segs * 360;
+    const rad = deg * Math.PI / 180;
+    const f = -0.4 + 0.78 * (0.5 + 0.5 * Math.cos(rad - 0.9));
+    g.appendChild(wcs_3d_at(wcs_3d_part(chord, h, wcs_3d_shade(color, f)), Math.sin(rad) * r, 0, Math.cos(rad) * r, 0, deg));
+  }
+  const top = wcs_3d_part(r * 2, r * 2, wcs_3d_shade(color, 0.16));
+  top.style.borderRadius = '50%';
+  g.appendChild(wcs_3d_at(top, 0, -h / 2, 0, 90));
+  const bot = wcs_3d_part(r * 2, r * 2, wcs_3d_shade(color, -0.4));
+  bot.style.borderRadius = '50%';
+  g.appendChild(wcs_3d_at(bot, 0, h / 2, 0, -90));
+  return g;
+}
+function wcs_3d_ring(par, R, width, thick, color, segs) {
+  segs = segs || 18;
+  const g = wcs_3d_group(par);
+  const chord = 2 * Math.PI * R / segs * 1.14;
+  for (let i = 0; i < segs; i++) {
+    const deg = i / segs * 360;
+    const rad = deg * Math.PI / 180;
+    const seg = wcs_3d_box(g, chord, width, thick, color, 0, 0, 0);
+    wcs_3d_at(seg, Math.cos(rad) * R, Math.sin(rad) * R, 0, 0, 0, deg + 90);
+  }
+  return g;
+}
+
+/* ---------- 文物数据（与接口文档一致的 8 件代表性器物） ---------- */
+const wcs_3d_models = {
+  ding: {
+    label: '饕餮纹青铜鼎', desc: '辽西青铜礼器 · 三足两耳',
+    era: '商代晚期 · 约公元前 1200 年', origin: '辽西大凌河流域窖藏（参考辽宁商周青铜器群）',
+    size: '通高约 28 cm · 口径约 22 cm',
+    history: '鼎是商周等级最高的青铜礼器，"列鼎而食"标志贵族身份。辽西大凌河流域出土的中原式青铜鼎，见证商周礼制向东北传播与燕辽文化交融。',
+    hotspots: [
+      { label: '饕餮纹', text: '饕餮纹（兽面纹）：商周青铜礼器核心纹饰，凸目巨口，寓意沟通天地、辟除邪祟，是神权与王权的象征。' },
+      { label: '兽蹄足', text: '三兽蹄足：圆鼎以三足承器，蹄形足晚商至西周流行，足端外撇增强稳定，承重之外亦寓牲礼之意。' },
+      { label: '立耳', text: '立耳：口沿上一对竖耳，用以穿铉抬鼎。鼎兼烹煮与盛食，"钟鸣鼎食"即指贵族用鼎制度。' }
+    ],
+    build: function (w) {
+      wcs_3d_cyl(w, 54, 54, '#6d8f78', 0, -4, 0, 18);
+      wcs_3d_cyl(w, 60, 9, '#80a48b', 0, 27, 0, 18);
+      wcs_3d_cyl(w, 54.5, 12, '#4e6d59', 0, 12, 0, 18);
+      [90, 210, 330].forEach(function (a) {
+        const rad = a * Math.PI / 180;
+        wcs_3d_cyl(w, 9, 46, '#5c7a66', Math.cos(rad) * 34, -53, Math.sin(rad) * 34, 10);
+      });
+      wcs_3d_box(w, 12, 30, 10, '#80a48b', -46, 44, 0);
+      wcs_3d_box(w, 12, 30, 10, '#80a48b', 46, 44, 0);
+    }
+  },
+  bi: {
+    label: '谷纹玉璧', desc: '红山礼玉 · 苍璧礼天',
+    era: '红山文化 · 约公元前 3500 年', origin: '辽宁建平牛河梁遗址（参考红山玉璧）',
+    size: '外径约 12 cm · 好径约 3.5 cm',
+    history: '玉璧是中国最古老的玉礼器，"以苍璧礼天"——圆形象天、中孔通神。红山玉璧多出于高等级墓葬，为祭祀天地与殓葬重器。',
+    hotspots: [
+      { label: '谷纹', text: '谷纹：璧面凸起的谷粒状纹饰，四环带错列排布，取象种子萌芽，寓意五谷丰登、子孙蕃息。' },
+      { label: '廓缘', text: '内外廓：外缘与中孔周缘凸起棱边，既护谷纹，又强化"天圆"轮廓，是古璧规制特征。' },
+      { label: '好（中孔）', text: '"好"即中心圆孔，"肉"即周围玉质。《尔雅》"肉倍好谓之璧"，孔以桯桫对钻而成，可穿系悬挂。' }
+    ],
+    build: function (w) {
+      wcs_3d_ring(w, 50, 17, 13, '#8fb08a', 22);
+      wcs_3d_ring(w, 50, 3, 15, '#a9c49f', 22);
+    }
+  },
+  dragon: {
+    label: 'C 形玉龙', desc: '红山文化 · 中华第一龙',
+    era: '红山文化 · 约公元前 3500 年', origin: '1971 年内蒙古赤峰三星他拉出土 · 中国国家博物馆藏',
+    size: '高 26 cm · 墨绿色岫岩玉',
+    history: '三星他拉玉龙是中国迄今发现最早的玉龙之一，被誉为"中华第一龙"。龙身蜷曲如 C，吻部前伸、颈脊高扬长鬣，融猪首、蛇身、马鬃于一体，是龙图腾崇拜的祖型。',
+    hotspots: [
+      { label: '龙首', text: '龙首：吻部前伸截切如猪首，梭形凸眼、鼻端平齐——红山玉龙融合猪、鹿、马特征，是龙形象演化的早期形态。' },
+      { label: '长鬣', text: '颈脊长鬣：一条扁薄长鬣自颈后向后上方飘卷，如迎风翻飞，是三星他拉玉龙最醒目的标志。' },
+      { label: '龙身', text: 'C 形龙身：椭圆截面、无足无爪，尾端内卷收束，整体呈蓄势待发的 C 形，开商周龙纹蜷曲造型之先河。' }
+    ],
+    build: function (w) {
+      const N = 15;
+      for (let i = 0; i < N; i++) {
+        const t = i / (N - 1);
+        const deg = -46 + t * 292;
+        const rad = deg * Math.PI / 180;
+        const R = 48 - t * 7;
+        const seg = wcs_3d_box(w, 17, 12, 12, '#7f9c74', 0, 0, 0);
+        wcs_3d_at(seg, Math.cos(rad) * R, Math.sin(rad) * R, 0, 0, 0, deg + 90);
+      }
+      wcs_3d_box(w, 26, 21, 15, '#8fae82', 34, -42, 0);
+      wcs_3d_box(w, 34, 7, 8, '#6d8a64', 46, -63, 0);
+    }
+  },
+  pottery: {
+    label: '之字纹深腹陶罐', desc: '新乐文化 · 夹砂红褐陶',
+    era: '新乐文化 · 约公元前 5000 年', origin: '沈阳新乐遗址出土 · 沈阳新乐遗址博物馆',
+    size: '高约 30 cm · 夹砂红褐陶',
+    history: '之字纹深腹罐是辽河流域新石器时代最具代表性的陶器，新乐遗址出土者距今约七千年。先民用篦齿工具在器腹横向压印连续 Z 形纹带，既为装饰亦加固器表。',
+    hotspots: [
+      { label: '之字纹', text: '压印之字纹：以篦齿工具在未干陶坯上逐行横向压印，形成连续 Z 字纹带，是新乐—红山文化陶器的"身份证"。' },
+      { label: '口沿', text: '加厚口沿：手制陶口唇部捏压加厚、微外敞，便于倾倒与加盖，长期使用留下的磨损痕迹清晰可辨。' },
+      { label: '小平底', text: '小平底：深腹罐以小平底稳置灶上，胎中羼和石英砂粒增强耐火性，是史前定居聚落的炊煮核心器具。' }
+    ],
+    build: function (w) {
+      wcs_3d_cyl(w, 20, 14, '#9c6644', 0, -46, 0, 14);
+      wcs_3d_cyl(w, 45, 50, '#b57a52', 0, -14, 0, 18);
+      wcs_3d_cyl(w, 33, 16, '#a86f4c', 0, 22, 0, 16);
+      wcs_3d_cyl(w, 38, 8, '#c08a5e', 0, 34, 0, 16);
+      wcs_3d_cyl(w, 45.6, 7, '#8b5738', 0, -6, 0, 18);
+      wcs_3d_cyl(w, 44.4, 5, '#8b5738', 0, -26, 0, 18);
+    }
+  },
+  pigdragon: {
+    label: '玉猪龙', desc: '红山文化 · 中华玉龙之源',
+    era: '红山文化 · 约公元前 4000 年', origin: '辽宁建平牛河梁遗址出土（参考红山玉猪龙）',
+    size: '高约 5—7 cm · 岫岩玉',
+    history: '玉猪龙是红山文化标志性玉器，身躯蜷曲如环、首部似猪似龙，大耳圆眼、吻部上翘。学界认为其融合猪首与龙身，是龙图腾的早期形态。',
+    hotspots: [
+      { label: '猪首', text: '猪首：头部硕大，吻部上翘如猪，双耳竖立——红山先民将猪首与龙身融合，反映原始畜牧与图腾崇拜的交织。' },
+      { label: '大耳', text: '大耳：扁平三角形大耳贴于首侧，是玉猪龙区别于 C 形玉龙的关键特征。' },
+      { label: '蜷体', text: '蜷曲环身：身体蜷曲近闭合圆环，象征"无始无终"的宇宙观与"蛰伏蓄势"的生命哲学。' }
+    ],
+    build: function (w) {
+      wcs_3d_ring(w, 38, 20, 17, '#7d9c74', 20);
+      wcs_3d_box(w, 30, 26, 18, '#8dab80', 12, -46, 0);
+      const ear = wcs_3d_box(w, 15, 9, 8, '#6d8a64', 0, 0, 0);
+      wcs_3d_at(ear, 4, -60, -6, 0, 0, -34);
+    }
+  },
+  sword: {
+    label: '青铜曲刃短剑', desc: '夏家店下层 · 青铜兵器',
+    era: '夏家店下层文化 · 约公元前 1000 年', origin: '内蒙古赤峰 / 辽宁朝阳夏家店遗址群出土',
+    size: '通长约 30 cm · 青铜',
+    history: '曲刃短剑是夏家店下层文化的标志性兵器，剑身柳叶形、刃部微曲，中脊凸起增强强度。这种短剑影响了燕辽地区整个青铜时代的兵器形制。',
+    hotspots: [
+      { label: '剑尖', text: '剑尖：柳叶形剑身收束为锐尖，曲刃设计兼顾刺击与劈砍，是北方草原民族短兵相接时的近战利器。' },
+      { label: '中脊', text: '中脊：剑身中央凸起棱线，既增强剑身纵向强度防止折断，又使两侧形成导血沟，是青铜兵器结构力学的早期实践。' },
+      { label: '柄首', text: '丁字形柄首：剑柄末端铸成扁平圆首，防滑脱手，兼具实用与礼仪功能。' }
+    ],
+    build: function (w) {
+      wcs_3d_box(w, 17, 108, 7, '#7d8f7a', 0, 26, 0);
+      wcs_3d_box(w, 10, 24, 6, '#8ea08a', 0, 88, 0);
+      wcs_3d_box(w, 32, 8, 9, '#6d7f6a', 0, -32, 0);
+      wcs_3d_cyl(w, 6, 40, '#5f705d', 0, -56, 0, 10);
+      wcs_3d_box(w, 16, 8, 8, '#8ea08a', 0, -78, 0);
+    }
+  },
+  sancai: {
+    label: '辽三彩釉陶盘', desc: '辽代 · 三彩釉陶瓷',
+    era: '辽代 · 公元 10—12 世纪', origin: '内蒙古赤峰缸瓦窑遗址 / 辽宁朝阳辽墓出土',
+    size: '口径约 15 cm · 三彩釉陶',
+    history: '辽三彩是辽代陶瓷的代表性品种，继承唐三彩工艺而自成风格。以白化妆土为底，绿釉、琥珀釉交相点染，色彩明快，器型多为盘、碟、碗等日用器。',
+    hotspots: [
+      { label: '三彩釉', text: '三彩釉：绿釉（铜着色）与琥珀釉（铁着色）在白化妆土上流淌交融，铅釉低温烧成，色彩明丽如宝石镶嵌。' },
+      { label: '宽沿', text: '宽沿浅腹：盘口外敞宽沿、腹壁浅矮，是辽三彩盘的典型造型，便于盛放果品点心。' },
+      { label: '圈足', text: '圈足：底面小圈足修削工整，露胎处可见白色化妆土与红褐色胎体，是辨别辽三彩与唐三彩的重要依据。' }
+    ],
+    build: function (w) {
+      wcs_3d_cyl(w, 22, 12, '#b7a482', 0, -12, 0, 14);
+      wcs_3d_cyl(w, 56, 9, '#ddd0b6', 0, 0, 0, 20);
+      wcs_3d_cyl(w, 61, 7, '#c9b892', 0, 8, 0, 20);
+      [[22, 4, '#4f8a5a'], [-18, 12, '#c08a3e'], [6, -20, '#4f8a5a'], [-8, -14, '#c08a3e']].forEach(function (p) {
+        const d = wcs_3d_part(20, 20, p[2]);
+        d.style.borderRadius = '50%';
+        d.style.opacity = '0.9';
+        w.appendChild(wcs_3d_at(d, p[0], -4, p[1], 90));
+      });
+    }
+  },
+  stirrup: {
+    label: '鎏金铜马镫', desc: '慕容鲜卑 · 骑射装备',
+    era: '慕容鲜卑 / 前燕 · 公元 3—4 世纪', origin: '辽宁朝阳十二台子 / 北票房身慕容鲜卑墓葬出土',
+    size: '通高约 23 cm · 鎏金青铜',
+    history: '马镫是骑射文明的核心装备，辽宁出土的慕容鲜卑鎏金铜马镫是中国已知最早的金属马镫之一。它的出现使骑手能在马上稳定射击与格斗，彻底改变了战争形态。',
+    hotspots: [
+      { label: '踏板', text: '踏板：顶部扁平板面供骑手足踏，鎏金铜铸，板面宽大防滑——马镫使骑手获得"第三点支撑"，彻底解放双手。' },
+      { label: '镫环', text: '扁圆镫环：椭圆形环体上下压扁、两侧高耸，既减轻重量又保证强度，是鲜卑马镫的早期形制特征。' },
+      { label: '鎏金', text: '鎏金工艺：以汞齐涂金、火烤汞挥发留金层，使铜器表面金光灿灿。鎏金既防腐又彰显贵族身份。' }
+    ],
+    build: function (w) {
+      wcs_3d_ring(w, 38, 12, 10, '#c9a34e', 20);
+      wcs_3d_box(w, 50, 7, 26, '#d8b45c', 0, -38, 0);
+      const top = wcs_3d_ring(w, 13, 8, 7, '#e0c06a', 12);
+      wcs_3d_at(top, 0, 46, 0);
+    }
+  }
+};
+
+/* ---------- CSS 3D 渲染器：自动旋转 + 拖拽 + 缩放 ---------- */
+function wcs_3d_view(box, key, opts) {
+  opts = opts || {};
+  const def = wcs_3d_models[key] || wcs_3d_models.ding;
+  box.innerHTML = '';
+  box.classList.add('wcs_3d_stage');
+  const glow = document.createElement('div'); glow.className = 'wcs_3d_glow';
+  const shadow = document.createElement('div'); shadow.className = 'wcs_3d_shadow';
+  const world = document.createElement('div'); world.className = 'wcs_3d_world';
+  box.appendChild(glow); box.appendChild(shadow); box.appendChild(world);
+  try { def.build(world); } catch (e) { /* 结构异常时保留空场景，不影响页面 */ }
+
+  const st = { box: box, world: world, key: key, ry: opts.startY || -24, rx: 12, scale: 1, auto: opts.auto !== false, drag: null, alive: true, raf: 0, last: 0, ro: null };
+  function apply() {
+    world.style.transform = 'rotateX(' + st.rx.toFixed(2) + 'deg) rotateY(' + st.ry.toFixed(2) + 'deg) scale3d(' + st.scale.toFixed(3) + ',' + st.scale.toFixed(3) + ',' + st.scale.toFixed(3) + ')';
+  }
+  function layout() {
+    const r = box.getBoundingClientRect();
+    if (!r.width || !r.height) return;
+    const s = Math.max(0.4, Math.min(r.width / 300, r.height / 330)) * (opts.zoom || 1);
+    st.scale = s;
+    apply();
+  }
+  function tick(t) {
+    if (!st.alive) return;
+    if (!st.last) st.last = t;
+    const dt = Math.min(48, t - st.last);
+    st.last = t;
+    if (st.auto && !st.drag) { st.ry += dt * 0.022; apply(); }
+    st.raf = requestAnimationFrame(tick);
+  }
+  box.addEventListener('pointerdown', function (e) {
+    if (opts.interactive === false) return;
+    st.drag = { x: e.clientX, y: e.clientY };
+    try { box.setPointerCapture(e.pointerId); } catch (err) {}
+  });
+  box.addEventListener('pointermove', function (e) {
+    if (!st.drag) return;
+    st.ry += (e.clientX - st.drag.x) * 0.6;
+    st.rx = Math.max(-42, Math.min(48, st.rx - (e.clientY - st.drag.y) * 0.4));
+    st.drag = { x: e.clientX, y: e.clientY };
+    apply();
+  });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (n) {
+    box.addEventListener(n, function () { st.drag = null; });
+  });
+  if (opts.zoomable !== false) {
+    box.addEventListener('wheel', function (e) {
+      e.preventDefault();
+      st.scale = Math.max(0.45, Math.min(2.2, st.scale * (e.deltaY > 0 ? 0.92 : 1.08)));
+      apply();
+    }, { passive: false });
+  }
+  layout();
+  st.raf = requestAnimationFrame(tick);
+  if (window.ResizeObserver) { st.ro = new ResizeObserver(layout); st.ro.observe(box); }
+  st.dispose = function () {
+    st.alive = false;
+    cancelAnimationFrame(st.raf);
+    if (st.ro) st.ro.disconnect();
+    box.classList.remove('wcs_3d_stage');
+    box.innerHTML = '';
+  };
+  st.def = def;
+  return st;
+}
+
+/* ---------- Hero 3D：本地 CSS 3D 青铜鼎（无需任何外部引擎） ---------- */
+(function () {
+  const box = wcs_el('#wcs_hero_3d');
+  if (!box) return;
+  try { window.__wcs_hero3d = wcs_3d_view(box, 'ding', { interactive: false, zoom: 0.9, startY: -32 }); } catch (e) {}
+})();
+
+/* ---------- 每日一宝 + 连续打卡 ---------- */
+function wcs_daily_state() {
+  const today = new Date();
+  const key = today.getFullYear() + '-' + String(today.getMonth() + 1).padStart(2, '0') + '-' + String(today.getDate()).padStart(2, '0');
+  let st = { date: '', streak: 0, last: '' };
+  try { st = JSON.parse(localStorage.getItem('wcs_daily') || '{}'); } catch (e) {}
+  const checked = st.date === key;
+  return { key, checked, streak: checked ? st.streak : 0 };
+}
+function wcs_render_daily() {
+  const st = wcs_daily_state();
+  const dayOfYear = Math.floor((Date.now() - new Date(new Date().getFullYear(), 0, 0)) / 864e5);
+  const entry = wcs_daily_pool[dayOfYear % wcs_daily_pool.length];
+  const card = wcs_el('#wcs_daily');
+  card.innerHTML =
+    '<img src="' + wcs_esc(entry.img) + '" alt="' + wcs_esc(entry.title) + '" loading="lazy">' +
+    '<div class="wcs_daily_mask"></div>' +
+    '<div class="wcs_daily_body">' +
+      '<div style="flex:1;min-width:0;">' +
+        '<div class="wcs_daily_badge">每 日 一 宝　🔥 连续 ' + st.streak + ' 天</div>' +
+        '<div class="wcs_daily_title">' + wcs_esc(entry.title) + '</div>' +
+        '<div class="wcs_daily_sub">' + wcs_esc(entry.sub) + '</div>' +
+      '</div>' +
+      '<button id="wcs_daily_btn" class="wcs_daily_btn wcs_btn_press' + (st.checked ? ' wcs_done' : '') + '">' + (st.checked ? '已打卡 ✓' : '打 卡') + '</button>' +
+    '</div>';
+  wcs_el('#wcs_daily_btn').addEventListener('click', function (e) {
+    e.stopPropagation();
+    const s = wcs_daily_state();
+    if (s.checked) { window.liaoToast('今天已打过卡，明天再来～'); return; }
+    let streak = 1;
+    try {
+      const prev = JSON.parse(localStorage.getItem('wcs_daily') || '{}');
+      const y = new Date(); y.setDate(y.getDate() - 1);
+      const yk = y.getFullYear() + '-' + String(y.getMonth() + 1).padStart(2, '0') + '-' + String(y.getDate()).padStart(2, '0');
+      if (prev.date === yk) streak = (prev.streak || 0) + 1;
+    } catch (e) {}
+    localStorage.setItem('wcs_daily', JSON.stringify({ date: s.key, streak }));
+    const dates = wcs_daily_dates();
+    if (!dates.includes(s.key)) { dates.push(s.key); localStorage.setItem('wcs_daily_dates', JSON.stringify(dates)); }
+    window.liaoToast('打卡成功！已连续 ' + streak + ' 天 🔥');
+    if (streak === 7) setTimeout(() => window.liaoToast('成就解锁：七日寻宝 🔥'), 700);
+    wcs_render_daily();
+  });
+  card.addEventListener('click', function () {
+    wcs_open_detail({
+      title: entry.title,
+      sub: entry.sub,
+      desc: entry.sub + '。' + entry.title + '是辽宁非物质文化遗产的代表之一，承载着关东大地的匠心与记忆。',
+      image: entry.img
+    });
+  });
+}
+
+/* ---------- 文化速览 ---------- */
+function wcs_render_quick() {
+  const box = wcs_el('#wcs_quick');
+  box.innerHTML = wcs_quick_data.map(q =>
+    '<div class="wcs_quick_card wcs_btn_press" data-id="' + q.id + '" role="button" aria-label="' + wcs_esc(q.title) + '">' +
+      '<img src="' + wcs_esc(q.img) + '" alt="' + wcs_esc(q.title) + '" loading="lazy">' +
+      '<div class="wcs_quick_mask"></div>' +
+      '<span class="wcs_quick_count">' + wcs_esc(q.count) + '</span>' +
+      '<div class="wcs_quick_info">' +
+        '<span class="wcs_quick_tag">' + wcs_esc(q.tag) + '</span>' +
+        '<h4>' + wcs_esc(q.title) + '</h4>' +
+        '<p>' + wcs_esc(q.sub) + '</p>' +
+      '</div>' +
+    '</div>'
+  ).join('');
+  box.querySelectorAll('.wcs_quick_card').forEach(function (c) {
+    c.addEventListener('click', function () { wcs_open_quick(c.dataset.id); });
+  });
+}
+
+/* ---------- 板块宫格 ---------- */
+function wcs_render_grid() {
+  const box = wcs_el('#wcs_grid');
+  box.innerHTML = wcs_categories.map(c =>
+    '<div class="wcs_grid_card wcs_btn_press" data-id="' + c.id + '" role="button" aria-label="' + wcs_esc(c.name) + '">' +
+      '<img src="' + wcs_esc(c.img) + '" alt="' + wcs_esc(c.name) + '" loading="lazy">' +
+      '<div class="wcs_grid_mask"></div>' +
+      '<div class="wcs_grid_info"><h4 class="wcs_gold_text">' + wcs_esc(c.name) + '</h4><p>' + wcs_esc(c.sub) + '</p></div>' +
+    '</div>'
+  ).join('');
+  box.querySelectorAll('.wcs_grid_card').forEach(function (c) {
+    c.addEventListener('click', function () { wcs_open_cat(c.dataset.id); });
+  });
+}
+
+/* ---------- 搜索（本地索引，跨类目） ---------- */
+(function () {
+  const input = wcs_el('#wcs_search_input');
+  const drop = wcs_el('#wcs_search_drop');
+  const clearBtn = wcs_el('#wcs_search_clear');
+  const idx = [];
+  wcs_daily_pool.forEach(d => idx.push({ name: d.title, desc: d.sub, img: d.img, cat: '辽韵', target: 'yun' }));
+  wcs_quick_data.forEach(q => idx.push({ name: q.title, desc: q.sub, img: q.img, cat: '速览', target: 'qv:' + q.id }));
+  wcs_categories.forEach(c => idx.push({ name: c.name, desc: c.sub, img: c.img, cat: '板块', target: c.id }));
+  function render() {
+    const q = input.value.trim().toLowerCase();
+    clearBtn.style.display = q ? 'block' : 'none';
+    if (!q) { drop.classList.remove('wcs_open'); drop.innerHTML = ''; return; }
+    const list = idx.filter(it => (it.name + it.desc).toLowerCase().includes(q)).slice(0, 8);
+    if (!list.length) {
+      drop.innerHTML = '<div style="padding:16px;text-align:center;font-size:12px;color:rgba(245,230,211,0.5);">未找到相关内容</div>';
+    } else {
+      drop.innerHTML = list.map(it =>
+        '<div class="wcs_search_item" role="button">' +
+          '<img src="' + wcs_esc(it.img) + '" alt="">' +
+          '<div><b>' + wcs_esc(it.name) + '</b><small>' + wcs_esc(it.desc) + '</small></div>' +
+          '<span class="wcs_search_cat">' + wcs_esc(it.cat) + '</span>' +
+        '</div>'
+      ).join('');
+      drop.querySelectorAll('.wcs_search_item').forEach(function (el2, i) {
+        el2.addEventListener('click', function () {
+          const it = list[i];
+          if (it.target && String(it.target).startsWith('qv:')) { wcs_open_quick(String(it.target).slice(3)); }
+          else if (it.target) { wcs_open_cat(it.target); }
+          else { window.liaoToast('「' + it.name + '」即将呈现'); }
+          input.value = ''; render();
+        });
+      });
+    }
+    drop.classList.add('wcs_open');
+  }
+  input.addEventListener('input', render);
+  clearBtn.addEventListener('click', function () { input.value = ''; render(); input.focus(); });
+  document.addEventListener('click', function (e) {
+    if (!e.target.closest('.wcs_search_wrap')) { drop.classList.remove('wcs_open'); }
+  });
+})();
+
+/* ---------- 板块页（阶段2） ---------- */
+const wcs_cat_cfg = {
+  jing: { name: '辽景', sub: '山河壮美 · 一宫两陵 山海边境', banner: 'images/img_006.jpg', filter: { key: 'type', label: '类型' }, sorts: ['default', 'name'] },
+  wei:  { name: '辽味', sub: '舌尖上的辽宁记忆',             banner: 'images/img_007.jpg', filter: { key: 'origin', label: '产地' }, sorts: ['default', 'spice', 'name'] },
+  feng: { name: '辽风', sub: '民俗风采 · 满韵清风 多元共生', banner: 'images/img_008.jpg', filter: null, sorts: ['default', 'name'] },
+  yun:  { name: '辽韵', sub: '非遗瑰宝 · 活着的关东记忆',     banner: 'images/img_005.jpg', filter: null, sorts: ['default', 'name'] }
+};
+const wcs_sort_labels = { default: '默认', spice: '辣度', name: '名称' };
+const wcs_cat_state = { id: 'jing', filter: '全部', sort: 'default' };
+
+function wcs_cat_items() {
+  const d = window.wcs_cat_data;
+  return { jing: d.scenery, wei: d.food, feng: d.folk, yun: d.heritage }[wcs_cat_state.id] || [];
+}
+function wcs_cat_name(it) { return it.name || it.title || ''; }
+function wcs_cat_sub(it) { return it.desc || it.subtitle || it.intro || ''; }
+
+function wcs_show_view(id) {
+  ['home', 'cat', 'discover', 'map', 'profile'].forEach(v => {
+    wcs_el('#wcs_view_' + v).style.display = v === id ? '' : 'none';
+  });
+}
+
+function wcs_open_cat(id) {
+  wcs_cat_state.id = id;
+  wcs_cat_state.filter = '全部';
+  wcs_cat_state.sort = 'default';
+  const cfg = wcs_cat_cfg[id];
+  wcs_el('#wcs_cat_title').textContent = cfg.name;
+  wcs_el('#wcs_cat_sub').textContent = cfg.sub;
+  wcs_el('#wcs_cat_banner_img').src = cfg.banner;
+  wcs_render_cat_chips();
+  wcs_render_cat_sort();
+  wcs_render_cat_grid();
+  wcs_show_view('cat');
+  const sc = wcs_el('#wcs_view_cat');
+  sc.scrollTop = 0;
+  document.querySelectorAll('.wcs_navitem').forEach(b => b.classList.remove('wcs_active'));
+  location.hash = id;
+}
+
+function wcs_render_cat_chips() {
+  const cfg = wcs_cat_cfg[wcs_cat_state.id];
+  const box = wcs_el('#wcs_cat_chips');
+  if (!cfg.filter) { box.innerHTML = ''; return; }
+  const vals = ['全部'].concat([...new Set(wcs_cat_items().map(it => it[cfg.filter.key]).filter(Boolean))]);
+  box.innerHTML = vals.map(v =>
+    '<button class="wcs_cat_chip wcs_btn_press' + (v === wcs_cat_state.filter ? ' wcs_on' : '') + '" data-v="' + wcs_esc(v) + '">' + wcs_esc(v) + '</button>'
+  ).join('');
+  box.querySelectorAll('.wcs_cat_chip').forEach(function (c) {
+    c.addEventListener('click', function () {
+      wcs_cat_state.filter = c.dataset.v;
+      wcs_render_cat_chips();
+      wcs_render_cat_grid();
+    });
+  });
+}
+
+function wcs_render_cat_sort() {
+  const cfg = wcs_cat_cfg[wcs_cat_state.id];
+  const box = wcs_el('#wcs_cat_sort');
+  box.innerHTML = '<span>排序:</span>' + cfg.sorts.map(s =>
+    '<button class="wcs_cat_chip wcs_btn_press' + (s === wcs_cat_state.sort ? ' wcs_on' : '') + '" data-s="' + s + '">' + wcs_sort_labels[s] + '</button>'
+  ).join('') + '<span class="wcs_cat_count">' + wcs_cat_items().length + ' 条</span>';
+  box.querySelectorAll('.wcs_cat_chip').forEach(function (c) {
+    c.addEventListener('click', function () {
+      wcs_cat_state.sort = c.dataset.s;
+      wcs_render_cat_sort();
+      wcs_render_cat_grid();
+    });
+  });
+}
+
+function wcs_cat_list() {
+  const cfg = wcs_cat_cfg[wcs_cat_state.id];
+  let list = wcs_cat_items();
+  if (cfg.filter && wcs_cat_state.filter !== '全部') {
+    list = list.filter(it => it[cfg.filter.key] === wcs_cat_state.filter);
+  }
+  if (wcs_cat_state.sort === 'spice') list = list.slice().sort((a, b) => (b.spice || 0) - (a.spice || 0));
+  else if (wcs_cat_state.sort === 'name') list = list.slice().sort((a, b) => wcs_cat_name(a).localeCompare(wcs_cat_name(b), 'zh'));
+  return list;
+}
+
+function wcs_render_cat_grid() {
+  const box = wcs_el('#wcs_cat_grid');
+  const list = wcs_cat_list();
+  const countEl = wcs_el('#wcs_cat_sort .wcs_cat_count');
+  if (countEl) countEl.textContent = list.length + ' 条';
+  if (!list.length) { box.innerHTML = '<div style="grid-column:1/-1;text-align:center;padding:40px 0;color:rgba(245,230,211,0.4);font-size:13px;">该筛选下暂无内容</div>'; return; }
+  box.innerHTML = list.map(function (it, i) {
+    const meta = [];
+    if (it.location) meta.push(it.location);
+    if (it.type) meta.push(it.type);
+    if (it.origin) meta.push(it.origin);
+    if (it.date) meta.push(it.date);
+    if (it.spice) meta.push('辣度 ' + it.spice);
+    return '<div class="wcs_cat_card wcs_btn_press" data-i="' + i + '" role="button" style="animation-delay:' + (i % 8) * 0.05 + 's;opacity:0;">' +
+      '<div class="wcs_cat_card_img"><img src="' + wcs_esc(it.image) + '" alt="' + wcs_esc(wcs_cat_name(it)) + '" loading="lazy"></div>' +
+      '<div class="wcs_cat_card_body">' +
+        '<h4>' + wcs_esc(wcs_cat_name(it)) + '</h4>' +
+        '<p>' + wcs_esc(wcs_cat_sub(it)) + '</p>' +
+        '<div class="wcs_cat_card_meta">' + meta.map(m => '<span>' + wcs_esc(m) + '</span>').join('') +
+          '<button class="wcs_cat_card_play wcs_btn_press" data-play="' + i + '" aria-label="图文赏析">▶</button>' +
+        '</div>' +
+      '</div>' +
+    '</div>';
+  }).join('');
+  box.querySelectorAll('.wcs_cat_card').forEach(function (c) {
+    c.addEventListener('click', function () { wcs_open_detail(list[Number(c.dataset.i)]); });
+  });
+  box.querySelectorAll('.wcs_cat_card_play').forEach(function (b) {
+    b.addEventListener('click', function (e) { e.stopPropagation(); wcs_open_viewer(list[Number(b.dataset.play)]); });
+  });
+}
+
+/* ---------- 详情弹层（白色纸感底部抽屉 + 收藏 + 语音 + 数据卡） ---------- */
+function wcs_favs() {
+  try { return JSON.parse(localStorage.getItem('wcs_favs') || '[]'); } catch (e) { return []; }
+}
+function wcs_fav_has(name) {
+  return wcs_favs().some(f => f.name === name);
+}
+function wcs_fav_toggle(it) {
+  let favs = wcs_favs();
+  const exists = favs.some(f => f.name === it.name);
+  if (exists) {
+    favs = favs.filter(f => f.name !== it.name);
+    window.liaoToast('已取消收藏');
+  } else {
+    favs.push(it);
+    window.liaoToast('已收藏到「我的 · 收藏夹」');
+  }
+  localStorage.setItem('wcs_favs', JSON.stringify(favs));
+  return !exists;
+}
+function wcs_speak(text) {
+  if (!('speechSynthesis' in window)) { window.liaoToast('当前浏览器不支持语音朗读'); return; }
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = 'zh-CN';
+  u.rate = 1;
+  speechSynthesis.cancel();
+  speechSynthesis.speak(u);
+}
+function wcs_detail_stats(it) {
+  const id = wcs_cat_state.id;
+  if (id === 'jing') return [['地 点', it.location || '辽宁'], ['类 型', it.type || '景区'], ['评 级', 'AAAA']];
+  if (id === 'wei') return [['产 地', it.origin || '辽宁'], ['辣 度', it.spice ? it.spice + ' 级' : '清淡'], ['菜 系', '辽菜']];
+  if (id === 'feng') return [['日 期', it.date || '节庆'], ['类 别', '民俗'], ['地 区', '辽宁']];
+  return [['类 别', '非遗'], ['元 素', (it.elements && it.elements[0]) || '传统技艺'], ['级 别', '国家级']];
+}
+function wcs_open_detail(it) {
+  const overlay = document.createElement('div');
+  overlay.className = 'wcs_overlay';
+  overlay.addEventListener('click', wcs_close_detail);
+  const catName = (wcs_cat_cfg[wcs_cat_state.id] || {}).name || '辽韵';
+  const sheet = document.createElement('div');
+  sheet.className = 'wcs_sheet';
+  sheet.setAttribute('role', 'dialog');
+  sheet.setAttribute('aria-modal', 'true');
+  sheet.setAttribute('aria-label', wcs_cat_name(it));
+  sheet.innerHTML =
+    '<div class="wcs_sheet_img"><img src="' + wcs_esc(it.image) + '" alt="' + wcs_esc(wcs_cat_name(it)) + '">' +
+      '<div class="wcs_sheet_img_mask"></div>' +
+      '<button class="wcs_fav_btn wcs_btn_press" id="wcs_detail_fav" aria-label="收藏">♡</button>' +
+      '<div class="wcs_sheet_titlebox">' +
+        '<h3>' + wcs_esc(wcs_cat_name(it)) + '</h3>' +
+        '<p>' + wcs_esc(wcs_cat_sub(it)) + '</p>' +
+      '</div>' +
+    '</div>' +
+    '<div class="wcs_sheet_body">' +
+      '<p class="wcs_sheet_desc">' + wcs_esc(it.detail || it.desc || '暂无详细介绍') + '</p>' +
+      '<div class="wcs_sheet_stats">' + wcs_detail_stats(it).map(s =>
+        '<div class="wcs_sheet_stat"><b>' + wcs_esc(s[1]) + '</b><span>' + wcs_esc(s[0]) + '</span></div>'
+      ).join('') + '</div>' +
+      '<div class="wcs_sheet_tools">' +
+        '<button class="wcs_tool_btn wcs_btn_press" id="wcs_detail_voice">🔊 语音朗读</button>' +
+        '<button class="wcs_tool_btn wcs_btn_press" id="wcs_detail_viewer">🎞 图文赏析</button>' +
+        '<button class="wcs_tool_btn wcs_btn_press" id="wcs_detail_poster">📮 分享海报</button>' +
+      '</div>' +
+      '<div class="wcs_sheet_cta_wrap">' +
+        '<button class="wcs_sheet_cta wcs_ghost wcs_btn_press" id="wcs_detail_3d">立 体 展 示</button>' +
+        '<button class="wcs_sheet_cta wcs_btn_press" id="wcs_detail_close">开 启 探 索</button>' +
+      '</div>' +
+    '</div>';
+  overlay.appendChild(sheet);
+  document.body.appendChild(overlay);
+  sheet.addEventListener('click', function (e) { e.stopPropagation(); });
+  window.__wcs_detail = { overlay, it, catName };
+  // 成就追踪：浏览内容 + 分类
+  (function () {
+    const s = wcs_stats();
+    const name = wcs_cat_name(it);
+    if (!s.viewedNames.includes(name)) s.viewedNames.push(name);
+    if (!s.catsViewed.includes(wcs_cat_state.id)) s.catsViewed.push(wcs_cat_state.id);
+    wcs_stats_save(s);
+    const after = wcs_ach_unlocked().map(a => a.id);
+    const before = (window.__wcs_ach_snapshot || []);
+    after.forEach(function (id) {
+      if (!before.includes(id)) {
+        const a = wcs_achievements.find(x => x.id === id);
+        if (a) setTimeout(function () { window.liaoToast('成就解锁：' + a.icon + ' ' + a.name); }, 600);
+      }
+    });
+    window.__wcs_ach_snapshot = after;
+  })();
+  const favBtn = sheet.querySelector('#wcs_detail_fav');
+  favBtn.textContent = wcs_fav_has(wcs_cat_name(it)) ? '♥' : '♡';
+  favBtn.addEventListener('click', function (e) {
+    e.stopPropagation();
+    const on = wcs_fav_toggle({ category: wcs_cat_state.id, catName, name: wcs_cat_name(it), desc: wcs_cat_sub(it), image: it.image });
+    favBtn.textContent = on ? '♥' : '♡';
+  });
+  sheet.querySelector('#wcs_detail_close').addEventListener('click', function () {
+    wcs_close_detail();
+  });
+  sheet.querySelector('#wcs_detail_3d').addEventListener('click', function () {
+    wcs_open_3d();
+  });
+  sheet.querySelector('#wcs_detail_voice').addEventListener('click', function () {
+    wcs_speak(wcs_cat_name(it) + '。' + (it.detail || it.desc || ''));
+  });
+  sheet.querySelector('#wcs_detail_viewer').addEventListener('click', function () { wcs_close_detail(); wcs_open_viewer(it); });
+  sheet.querySelector('#wcs_detail_poster').addEventListener('click', function () { wcs_close_detail(); wcs_open_poster(it); });
+}
+function wcs_close_detail() {
+  if (window.__wcs_detail) {
+    window.__wcs_detail.overlay.remove();
+    window.__wcs_detail = null;
+  }
+}
+
+/* ---------- 图文赏析弹层（本地海报 + 图文） ---------- */
+function wcs_open_viewer(it) {
+  wcs_stats_track({ videos: (wcs_stats().videos || 0) + 1 });
+  const v = document.createElement('div');
+  v.className = 'wcs_viewer';
+  v.setAttribute('role', 'dialog');
+  v.setAttribute('aria-modal', 'true');
+  v.setAttribute('aria-label', '图文赏析：' + wcs_cat_name(it));
+  v.innerHTML =
+    '<div class="wcs_viewer_head">' +
+      '<button class="wcs_cat_back wcs_btn_press" id="wcs_viewer_close" aria-label="关闭图文赏析">←</button>' +
+      '<div style="flex:1;min-width:0;"><h3 class="wcs_gold_text">' + wcs_esc(wcs_cat_name(it)) + '</h3><small>' + wcs_esc(wcs_cat_sub(it)) + '</small></div>' +
+      '<span class="wcs_viewer_tag">图文赏析</span>' +
+    '</div>' +
+    '<div class="wcs_viewer_body">' +
+      '<div class="wcs_viewer_card">' +
+        '<div class="wcs_viewer_poster"><img src="' + wcs_esc(it.image) + '" alt="' + wcs_esc(wcs_cat_name(it)) + '">' +
+          '<div class="wcs_viewer_poster_mask"></div>' +
+          '<span class="wcs_viewer_badge">本 地 图 文 赏 析</span>' +
+        '</div>' +
+        '<div class="wcs_viewer_divider"><i></i><span style="color:var(--wcs_gold);font-size:18px;">❖</span><i class="wcs_r"></i></div>' +
+        '<p class="wcs_viewer_text">' + wcs_esc(it.detail || it.desc || '') + '</p>' +
+        '<p class="wcs_viewer_foot">点 击 空 白 处 关 闭 · 本 地 图 文 赏 析</p>' +
+      '</div>' +
+    '</div>';
+  document.body.appendChild(v);
+  v.addEventListener('click', function (e) { if (e.target === v) wcs_close_viewer(); });
+  v.querySelector('#wcs_viewer_close').addEventListener('click', wcs_close_viewer);
+  window.__wcs_viewer = v;
+}
+function wcs_close_viewer() {
+  if (window.__wcs_viewer) {
+    window.__wcs_viewer.remove();
+    window.__wcs_viewer = null;
+  }
+}
+
+/* ---------- 文化地图（阶段3，本地瓦片 + 16 地标） ---------- */
+const wcs_map_points = [
+  { name: '沈阳故宫',     cat: 'jing', x: 123.43, y: 41.80, desc: '清代皇宫 · 世界文化遗产', img: 'images/img_051.jpg' },
+  { name: '鞍山千山',     cat: 'jing', x: 123.00, y: 41.10, desc: '东北明珠 · 千山万壑',     img: 'images/img_052.jpg' },
+  { name: '盘锦红海滩',   cat: 'jing', x: 122.07, y: 41.12, desc: '世界红色海岸线',           img: 'images/img_023.jpg' },
+  { name: '丹东鸭绿江',   cat: 'jing', x: 124.35, y: 40.00, desc: '中朝界河 · 断桥记忆',     img: 'images/img_017.jpg' },
+  { name: '本溪水洞',     cat: 'jing', x: 123.77, y: 41.30, desc: '世界第一长地下充水溶洞',   img: 'images/img_022.jpg' },
+  { name: '大连金石滩',   cat: 'jing', x: 121.79, y: 39.09, desc: '国家地质公园 · 海蚀奇观', img: 'images/img_020.jpg' },
+  { name: '岫岩剪纸',     cat: 'yun',  x: 123.28, y: 40.28, desc: '满族剪纸发源地',           img: 'images/img_057.jpg' },
+  { name: '复州皮影',     cat: 'yun',  x: 121.97, y: 39.63, desc: '辽南皮影戏',               img: 'images/img_049.jpg' },
+  { name: '辽阳二人转',   cat: 'yun',  x: 123.17, y: 41.27, desc: '东北民间艺术',             img: 'images/img_011.jpg' },
+  { name: '岫岩玉雕',     cat: 'yun',  x: 123.28, y: 40.28, desc: '中国国石 · 岫玉之乡',     img: 'images/img_060.jpg' },
+  { name: '沈阳锅包肉',   cat: 'wei',  x: 123.43, y: 41.80, desc: '东北名菜 · 酸甜酥脆',     img: 'images/img_061.jpg' },
+  { name: '锦州烧烤',     cat: 'wei',  x: 121.13, y: 41.11, desc: '烧烤之城 · 烟火人间',     img: 'images/img_062.jpg' },
+  { name: '大连海鲜',     cat: 'wei',  x: 121.61, y: 38.91, desc: '渤海湾珍味',               img: 'images/img_063.jpg' },
+  { name: '丹东黄蚬子',   cat: 'wei',  x: 124.35, y: 40.00, desc: '黄海特产 · 鲜美多汁',     img: 'images/img_064.jpg' },
+  { name: '抚顺满族秧歌', cat: 'feng', x: 123.96, y: 41.88, desc: '满族舞蹈 · 热烈欢快',     img: 'images/img_065.jpg' },
+  { name: '阜新蒙古族',   cat: 'feng', x: 121.67, y: 42.02, desc: '那达慕大会 · 草原豪情',   img: 'images/img_066.jpg' }
+];
+const wcs_map_cat_color = { jing: '#3A7CA5', wei: '#C8102E', feng: '#2E8B57', yun: '#D4A574' };
+const wcs_map_cat_label = { jing: '辽景', wei: '辽味', feng: '辽风', yun: '辽韵' };
+/* 各缩放级别可用的瓦片覆盖范围（避免拖出瓦片区域出现黑块） */
+const wcs_map_bounds = {
+  8:  { lon0: 116.71875, lon1: 127.96875, lat0: 35.39, lat1: 44.03 },
+  9:  { lon0: 117.421875, lon1: 127.265625, lat0: 36.03, lat1: 44.03 },
+  10: { lon0: 117.421875, lon1: 126.9140625, lat0: 36.34, lat1: 44.03 }
+};
+const wcs_map_state = {
+  filter: 'all', inited: false, z: 8, minZ: 8, maxZ: 10, cx: 0, cy: 0,
+  host: null, canvas: null, ctx: null, dpr: 1, W: 0, H: 0,
+  tiles: {}, markersHost: null, markerList: [], sel: null,
+  pointers: {}, drag: null, pinchDist: 0, sch: 0, ro: null
+};
+
+/* Web 墨卡托投影：经纬度 <-> 世界像素（256 × 2^z） */
+function wcs_map_world(lat, lon, z) {
+  const size = 256 * Math.pow(2, z);
+  const rad = lat * Math.PI / 180;
+  return {
+    x: (lon + 180) / 360 * size,
+    y: (1 - Math.log(Math.tan(rad) + 1 / Math.cos(rad)) / Math.PI) / 2 * size
+  };
+}
+function wcs_map_lonlat(x, y, z) {
+  const size = 256 * Math.pow(2, z);
+  const n = Math.PI - 2 * Math.PI * y / size;
+  return {
+    lon: x / size * 360 - 180,
+    lat: 180 / Math.PI * Math.atan(0.5 * (Math.exp(n) - Math.exp(-n)))
+  };
+}
+function wcs_map_clamp() {
+  const st = wcs_map_state;
+  const b = wcs_map_bounds[st.z];
+  if (!b) return;
+  const nw = wcs_map_world(b.lat1, b.lon0, st.z);
+  const se = wcs_map_world(b.lat0, b.lon1, st.z);
+  const halfW = st.W / 2, halfH = st.H / 2;
+  st.cx = (se.x - nw.x <= st.W) ? (nw.x + se.x) / 2 : Math.min(Math.max(st.cx, nw.x + halfW), se.x - halfW);
+  st.cy = (se.y - nw.y <= st.H) ? (nw.y + se.y) / 2 : Math.min(Math.max(st.cy, nw.y + halfH), se.y - halfH);
+}
+/* 瓦片按需加载 + 缓存（同级别重复访问零网络开销；失败重试两次，仍失败则回退上级瓦片） */
+function wcs_map_tile(z, x, y) {
+  const st = wcs_map_state;
+  const key = z + '/' + x + '/' + y;
+  let t = st.tiles[key];
+  if (t) return t;
+  const img = new Image();
+  t = { img: img, ok: false, failed: false, tries: 0 };
+  st.tiles[key] = t;
+  const url = 'images/tiles/' + z + '/' + x + '/' + y + '.png';
+  img.onload = function () { t.ok = true; wcs_map_schedule(); };
+  img.onerror = function () {
+    if (t.tries < 2) { t.tries++; setTimeout(function () { img.src = url + '?r=' + t.tries; }, 200); }
+    else { t.failed = true; }
+  };
+  img.src = url;
+  return t;
+}
+/* 当前层级瓦片的有效索引范围（与本地瓦片覆盖严格对齐，避免越界请求） */
+function wcs_map_tile_range() {
+  const st = wcs_map_state;
+  const b = wcs_map_bounds[st.z];
+  const nw = wcs_map_world(b.lat1, b.lon0, st.z);
+  const se = wcs_map_world(b.lat0, b.lon1, st.z);
+  return {
+    minX: Math.floor(nw.x / 256), maxX: Math.ceil(se.x / 256) - 1,
+    minY: Math.floor(nw.y / 256), maxY: Math.ceil(se.y / 256) - 1
+  };
+}
+/* 目标瓦片未就绪时，取最近一级已加载瓦片的对应区域放大顶替，加载间隙不再出现黑块 */
+function wcs_map_draw_fallback(ctx, z, tx, ty, dx, dy) {
+  const st = wcs_map_state;
+  for (let lz = z - 1; lz >= st.minZ; lz--) {
+    const d = z - lz, f = 1 << d;
+    const ax = tx >> d, ay = ty >> d;
+    const t = st.tiles[lz + '/' + ax + '/' + ay];
+    if (!t || !t.ok || !t.img.naturalWidth) continue;
+    const sub = 256 / f;
+    ctx.drawImage(t.img, (tx - ax * f) * sub, (ty - ay * f) * sub, sub, sub, dx, dy, 257, 257);
+    return true;
+  }
+  return false;
+}
+/* 预取视口外一圈瓦片，拖动时不必等到进入视野才开始加载 */
+function wcs_map_preload(x0, x1, y0, y1, r) {
+  const st = wcs_map_state;
+  for (let tx = x0 - 1; tx <= x1 + 1; tx++) {
+    for (let ty = y0 - 1; ty <= y1 + 1; ty++) {
+      if (tx < r.minX || tx > r.maxX || ty < r.minY || ty > r.maxY) continue;
+      wcs_map_tile(st.z, tx, ty);
+    }
+  }
+}
+/* 缓存回收：超出上限时释放视口外的旧瓦片，长时间拖拽不会持续占用内存 */
+function wcs_map_trim(keep) {
+  const st = wcs_map_state;
+  const keys = Object.keys(st.tiles);
+  let n = keys.length;
+  for (let i = 0; i < keys.length && n > 360; i++) {
+    if (keep[keys[i]] || !st.tiles[keys[i]]) continue;
+    delete st.tiles[keys[i]];
+    n--;
+  }
+}
+function wcs_map_schedule() {
+  const st = wcs_map_state;
+  if (st.sch) return;
+  st.sch = requestAnimationFrame(function () { st.sch = 0; wcs_map_redraw(); });
+}
+function wcs_map_redraw() {
+  const st = wcs_map_state;
+  if (!st.ctx || !st.W) return;
+  const ctx = st.ctx;
+  ctx.setTransform(st.dpr, 0, 0, st.dpr, 0, 0);
+  ctx.fillStyle = '#132029';
+  ctx.fillRect(0, 0, st.W, st.H);
+  ctx.strokeStyle = 'rgba(58,124,165,0.16)';
+  ctx.lineWidth = 1;
+  const left = st.cx - st.W / 2;
+  const top = st.cy - st.H / 2;
+  const range = wcs_map_tile_range();
+  const x0 = Math.max(range.minX, Math.floor(left / 256));
+  const x1 = Math.min(range.maxX, Math.ceil((left + st.W) / 256) - 1);
+  const y0 = Math.max(range.minY, Math.floor(top / 256));
+  const y1 = Math.min(range.maxY, Math.ceil((top + st.H) / 256) - 1);
+  const keep = {};
+  for (let tx = x0; tx <= x1; tx++) {
+    for (let ty = y0; ty <= y1; ty++) {
+      const dx = Math.round(tx * 256 - left), dy = Math.round(ty * 256 - top);
+      const t = wcs_map_tile(st.z, tx, ty);
+      keep[st.z + '/' + tx + '/' + ty] = 1;
+      if (t.ok && t.img.naturalWidth) ctx.drawImage(t.img, dx, dy, 257, 257);
+      else if (!wcs_map_draw_fallback(ctx, st.z, tx, ty, dx, dy)) ctx.strokeRect(dx + 0.5, dy + 0.5, 256, 256);
+    }
+  }
+  wcs_map_preload(x0, x1, y0, y1, range);
+  wcs_map_trim(keep);
+  wcs_map_place_markers();
+}
+function wcs_map_place_markers() {
+  const st = wcs_map_state;
+  const left = st.cx - st.W / 2;
+  const top = st.cy - st.H / 2;
+  st.markerList.forEach(function (m) {
+    const p = wcs_map_world(m.p.y, m.p.x, st.z);
+    const x = p.x - left, y = p.y - top;
+    m.el.style.transform = 'translate(-50%,-50%) translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px)';
+    m.el.style.display = (x < -40 || y < -40 || x > st.W + 40 || y > st.H + 40) ? 'none' : '';
+  });
+}
+function wcs_map_select(p) {
+  wcs_map_state.sel = p;
+  window.__wcs_map_sel = p;
+  wcs_el('#wcs_map_info_img').src = p.img;
+  wcs_el('#wcs_map_info_name').textContent = p.name;
+  wcs_el('#wcs_map_info_desc').textContent = p.desc + '（' + wcs_map_cat_label[p.cat] + '）';
+  wcs_el('#wcs_map_info').style.display = 'flex';
+}
+function wcs_map_zoomTo(z2, ax, ay) {
+  const st = wcs_map_state;
+  z2 = Math.max(st.minZ, Math.min(st.maxZ, z2));
+  if (z2 === st.z) return;
+  const ll = wcs_map_lonlat(st.cx - st.W / 2 + ax, st.cy - st.H / 2 + ay, st.z);
+  st.z = z2;
+  const p = wcs_map_world(ll.lat, ll.lon, z2);
+  st.cx = p.x + (st.W / 2 - ax);
+  st.cy = p.y + (st.H / 2 - ay);
+  wcs_map_clamp();
+  wcs_map_redraw();
+}
+function wcs_map_ensure() {
+  if (wcs_map_state.inited) { wcs_map_refresh(); return; }
+  wcs_map_state.inited = true;
+  wcs_map_init();
+}
+function wcs_map_init() {
+  const st = wcs_map_state;
+  const host = wcs_el('#wcs_map_canvas');
+  host.innerHTML = '';
+  const canvas = document.createElement('canvas');
+  canvas.className = 'wcs_map_canvas_el';
+  const markersHost = document.createElement('div');
+  markersHost.className = 'wcs_map_markers';
+  const attr = document.createElement('div');
+  attr.className = 'wcs_map_attr';
+  attr.textContent = '本地离线瓦片 · 数据 © OpenStreetMap 贡献者';
+  const zoomBar = document.createElement('div');
+  zoomBar.className = 'wcs_map_zoom';
+  zoomBar.innerHTML =
+    '<button class="wcs_map_zoom_btn" data-dz="1" aria-label="放大">＋</button>' +
+    '<button class="wcs_map_zoom_btn" data-dz="-1" aria-label="缩小">－</button>';
+  host.appendChild(canvas); host.appendChild(markersHost); host.appendChild(attr); host.appendChild(zoomBar);
+
+  st.host = host;
+  st.canvas = canvas;
+  st.ctx = canvas.getContext('2d');
+  st.markersHost = markersHost;
+  const c = wcs_map_world(41.80, 123.43, st.z);
+  st.cx = c.x;
+  st.cy = c.y;
+
+  /* 尺寸自适应 */
+  st.ro = null;
+  wcs_map_refresh();
+  if (window.ResizeObserver) {
+    st.ro = new ResizeObserver(wcs_map_refresh);
+    st.ro.observe(host);
+  }
+
+  /* 指针拖拽 / 双指缩放 */
+  host.addEventListener('pointerdown', function (e) {
+    if (e.target.closest('.wcs_map_zoom') || e.target.closest('.wcs_map_marker')) return;
+    st.pointers[e.pointerId] = { x: e.clientX, y: e.clientY };
+    try { host.setPointerCapture(e.pointerId); } catch (err) {}
+    const ids = Object.keys(st.pointers);
+    if (ids.length === 1) { st.drag = { x: e.clientX, y: e.clientY, moved: false }; }
+    if (ids.length === 2) {
+      const a = st.pointers[ids[0]], b = st.pointers[ids[1]];
+      st.pinchDist = Math.hypot(a.x - b.x, a.y - b.y);
+    }
+  });
+  host.addEventListener('pointermove', function (e) {
+    if (!st.pointers[e.pointerId]) return;
+    st.pointers[e.pointerId] = { x: e.clientX, y: e.clientY };
+    const ids = Object.keys(st.pointers);
+    if (ids.length >= 2) {
+      const a = st.pointers[ids[0]], b = st.pointers[ids[1]];
+      const d = Math.hypot(a.x - b.x, a.y - b.y);
+      if (st.pinchDist && Math.abs(d - st.pinchDist) > 24) {
+        const r = canvas.getBoundingClientRect();
+        wcs_map_zoomTo(st.z + (d > st.pinchDist ? 1 : -1), (a.x + b.x) / 2 - r.left, (a.y + b.y) / 2 - r.top);
+        st.pinchDist = d;
+      }
+      return;
+    }
+    if (!st.drag) return;
+    const dx = e.clientX - st.drag.x;
+    const dy = e.clientY - st.drag.y;
+    if (Math.abs(dx) + Math.abs(dy) > 2) st.drag.moved = true;
+    st.cx -= dx;
+    st.cy -= dy;
+    st.drag = { x: e.clientX, y: e.clientY, moved: st.drag.moved };
+    wcs_map_clamp();
+    wcs_map_schedule();
+  });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (n) {
+    host.addEventListener(n, function (e) {
+      delete st.pointers[e.pointerId];
+      if (Object.keys(st.pointers).length < 2) st.pinchDist = 0;
+      if (st.drag && st.drag.moved) wcs_map_hide_info();
+      st.drag = null;
+    });
+  });
+  /* 滚轮缩放 */
+  host.addEventListener('wheel', function (e) {
+    e.preventDefault();
+    const r = canvas.getBoundingClientRect();
+    wcs_map_zoomTo(st.z + (e.deltaY < 0 ? 1 : -1), e.clientX - r.left, e.clientY - r.top);
+  }, { passive: false });
+  /* 缩放按钮 */
+  zoomBar.querySelectorAll('.wcs_map_zoom_btn').forEach(function (b) {
+    b.addEventListener('click', function () {
+      wcs_map_zoomTo(st.z + Number(b.dataset.dz), st.W / 2, st.H / 2);
+    });
+  });
+
+  wcs_render_map_chips();
+  wcs_render_map_markers();
+
+  wcs_el('#wcs_map_back').addEventListener('click', function () {
+    wcs_show_view('home');
+    document.querySelectorAll('.wcs_navitem').forEach(b => b.classList.toggle('wcs_active', b.dataset.view === 'home'));
+    location.hash = 'home';
+  });
+  wcs_el('#wcs_map_info_close').addEventListener('click', function () { wcs_map_hide_info(); });
+  wcs_el('#wcs_map_info_btn').addEventListener('click', function () {
+    const p = window.__wcs_map_sel;
+    if (p) { wcs_map_hide_info(); wcs_open_detail({ title: p.name, desc: p.desc + '。这里是辽宁文化地图上的重要地标，承载着关东大地的历史与烟火。', image: p.img }); }
+  });
+}
+function wcs_map_refresh() {
+  const st = wcs_map_state;
+  if (!st.host || !st.canvas) return;
+  if (wcs_el('#wcs_view_map').style.display === 'none') return;
+  const r = st.host.getBoundingClientRect();
+  if (!r.width || !r.height) return;
+  st.dpr = window.devicePixelRatio || 1;
+  st.W = Math.round(r.width);
+  st.H = Math.round(r.height);
+  st.canvas.width = Math.round(st.W * st.dpr);
+  st.canvas.height = Math.round(st.H * st.dpr);
+  st.canvas.style.width = st.W + 'px';
+  st.canvas.style.height = st.H + 'px';
+  wcs_map_clamp();
+  wcs_map_redraw();
+}
+function wcs_render_map_chips() {
+  const box = wcs_el('#wcs_map_chips');
+  const cats = [['all', '全部']].concat(Object.keys(wcs_map_cat_label).map(k => [k, wcs_map_cat_label[k]]));
+  box.innerHTML = cats.map(([k, label]) =>
+    '<button class="wcs_cat_chip wcs_btn_press' + (k === wcs_map_state.filter ? ' wcs_on' : '') + '" data-k="' + k + '">' + label + '</button>'
+  ).join('');
+  box.querySelectorAll('.wcs_cat_chip').forEach(function (c) {
+    c.addEventListener('click', function () {
+      wcs_map_state.filter = c.dataset.k;
+      wcs_render_map_chips();
+      wcs_render_map_markers();
+    });
+  });
+}
+function wcs_map_hide_info() {
+  wcs_el('#wcs_map_info').style.display = 'none';
+  window.__wcs_map_sel = null;
+  wcs_map_state.sel = null;
+}
+function wcs_render_map_markers() {
+  const st = wcs_map_state;
+  if (!st.markersHost) return;
+  const list = st.filter === 'all' ? wcs_map_points : wcs_map_points.filter(p => p.cat === st.filter);
+  st.markersHost.innerHTML = '';
+  st.markerList = list.map(function (p) {
+    const color = wcs_map_cat_color[p.cat] || '#D4A574';
+    const el = document.createElement('button');
+    el.type = 'button';
+    el.className = 'wcs_marker wcs_map_marker';
+    el.setAttribute('aria-label', p.name);
+    el.innerHTML = '<span class="wcs_marker_pulse" style="background:' + color + ';"></span>' +
+      '<span class="wcs_marker_dot"><img src="' + wcs_esc(p.img) + '" alt="' + wcs_esc(p.name) + '" loading="lazy"></span>';
+    el.addEventListener('click', function (e) { e.stopPropagation(); wcs_map_select(p); });
+    st.markersHost.appendChild(el);
+    return { p: p, el: el };
+  });
+  wcs_map_place_markers();
+  wcs_el('#wcs_map_sub').textContent = list.length + ' 个地标 · 本地离线瓦片';
+}
+
+/* ---------- 互动玩法（阶段4） ---------- */
+
+/* 打卡日期记录（供日历使用） */
+function wcs_daily_dates() {
+  try { return JSON.parse(localStorage.getItem('wcs_daily_dates') || '[]'); } catch (e) { return []; }
+}
+
+/* —— 文物修复师（原生 Canvas 2D 残片拼合 · 修复任务 / 进度追踪 / 资质认证 / 记录归档） —— */
+/* 业务流程：选择文物任务 → 从残片托盘拖拽残片到对应格 → 残片归位计入进度 → 6 块归位完成修复
+   → 记录用时与评级并写入本地归档 → 同步成就徽章（资质认证）。 */
+const wcs_repair_kinds = [
+  { key: 'ding', name: '饕餮纹青铜鼎', color: '#7fa28a', era: '商周 · 青铜礼器' },
+  { key: 'bi', name: '谷纹玉璧', color: '#8fb08a', era: '汉代 · 礼仪用玉' },
+  { key: 'dragon', name: 'C 形玉龙', color: '#8aa77d', era: '红山文化 · 中华第一龙' }
+];
+const WCS_REPAIR_COL = 3;                                  /* 修复台列数 */
+const WCS_REPAIR_ROW = 2;                                  /* 修复台行数 */
+const WCS_REPAIR_TOTAL = WCS_REPAIR_COL * WCS_REPAIR_ROW;   /* 残片总数 6 */
+const WCS_REPAIR_LOG_KEY = 'wcs_repair_log';                /* 工作记录归档键名 */
+const WCS_REPAIR_LOG_MAX = 20;                              /* 归档条数上限，避免本地存储膨胀 */
+
+/* 文物纹样绘制（120 × 120 逻辑坐标，中心为原点） */
+function wcs_draw_relic(ctx, key, color) {
+  ctx.fillStyle = color;
+  if (key === 'bi') {
+    ctx.beginPath();
+    ctx.arc(0, 0, 50, 0, Math.PI * 2);
+    ctx.arc(0, 0, 24, 0, Math.PI * 2, true);
+    ctx.fill('evenodd');
+    ctx.strokeStyle = 'rgba(255,255,255,0.18)';
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(0, 0, 50, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.arc(0, 0, 24, 0, Math.PI * 2); ctx.stroke();
+    /* 谷纹：环形排布的细密凸点，便于残片辨识 */
+    ctx.fillStyle = 'rgba(255,255,255,0.22)';
+    for (let a = 0; a < 24; a++) {
+      const rad = (Math.PI * 2 * a) / 24;
+      ctx.beginPath();
+      ctx.arc(Math.cos(rad) * 37, Math.sin(rad) * 37, 2.1, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else if (key === 'dragon') {
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 20;
+    ctx.beginPath();
+    ctx.arc(0, 0, 42, Math.PI * 0.12, Math.PI * 1.78);
+    ctx.stroke();
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.ellipse(27, -36, 19, 13, -0.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillRect(16, -74, 14, 30);
+    ctx.fillStyle = 'rgba(255,255,255,0.2)';
+    for (let a = 0; a < 9; a++) {
+      const rad = Math.PI * (0.2 + a * 0.17);
+      ctx.beginPath();
+      ctx.arc(Math.cos(rad) * 42, Math.sin(rad) * 42, 1.8, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else {
+    ctx.beginPath();
+    if (ctx.roundRect) { ctx.roundRect(-54, -28, 108, 52, 8); } else { ctx.rect(-54, -28, 108, 52); }
+    ctx.fill();
+    ctx.fillRect(-58, -38, 116, 10);
+    ctx.fillRect(-56, -66, 12, 30);
+    ctx.fillRect(44, -66, 12, 30);
+    [-34, 0, 34].forEach(function (x) { ctx.fillRect(x - 7, 22, 14, 34); });
+    /* 饕餮纹：主体上的对称回纹 */
+    ctx.fillStyle = 'rgba(255,255,255,0.22)';
+    [-26, 26].forEach(function (x) {
+      ctx.fillRect(x - 3, -16, 6, 6);
+      ctx.fillRect(x - 3, -2, 6, 6);
+      ctx.fillRect(x - 12, -9, 6, 6);
+      ctx.fillRect(x + 6, -9, 6, 6);
+    });
+  }
+}
+
+/* 文物整图缓存：同一文物同一尺寸只绘制一次，拖拽过程中直接 drawImage，避免逐帧重绘矢量纹样 */
+const wcs_repair_art_cache = {};
+function wcs_repair_art(kind, px) {
+  const size = Math.max(120, Math.round(px));
+  const cacheKey = kind.key + '@' + size;
+  if (wcs_repair_art_cache[cacheKey]) return wcs_repair_art_cache[cacheKey];
+  const c = document.createElement('canvas');
+  c.width = size;
+  c.height = size;
+  const g = c.getContext('2d');
+  if (g) {
+    g.translate(size / 2, size / 2);
+    g.scale(size / 120, size / 120);
+    wcs_draw_relic(g, kind.key, kind.color);
+  }
+  wcs_repair_art_cache[cacheKey] = c;
+  return c;
+}
+
+/* ---------- 数据层：档案 / 归档 / 资质 ---------- */
+/* 工作记录归档（仅保存最近 WCS_REPAIR_LOG_MAX 条，读取时做结构校验） */
+function wcs_repair_log() {
+  try {
+    const arr = JSON.parse(localStorage.getItem(WCS_REPAIR_LOG_KEY) || '[]');
+    if (!Array.isArray(arr)) return [];
+    return arr.filter(function (r) { return r && typeof r.kind === 'string' && typeof r.name === 'string'; });
+  } catch (e) { return []; }
+}
+function wcs_repair_log_add(rec) {
+  const list = wcs_repair_log();
+  list.unshift(rec);
+  try {
+    localStorage.setItem(WCS_REPAIR_LOG_KEY, JSON.stringify(list.slice(0, WCS_REPAIR_LOG_MAX)));
+    return true;
+  } catch (e) {
+    /* 本地存储写满或被禁用时不影响本次修复结果，仅提示归档失败 */
+    return false;
+  }
+}
+/* 历史数据修复：旧版本在"关闭弹窗"时无条件下发 repaired 计数，导致计数虚高、与归档不一致。
+   此处以工作记录归档为唯一凭据重建一次档案；无归档的旧计数直接清零，避免成就被错误点亮。 */
+function wcs_repair_migrate() {
+  const s = wcs_stats();
+  if (s.repairMigrated) return;
+  const log = wcs_repair_log();
+  const kinds = [];
+  let best = 0;
+  log.forEach(function (r) {
+    if (kinds.indexOf(r.kind) < 0) kinds.push(r.kind);
+    const sec = Number(r.sec) || 0;
+    if (sec > 0 && (!best || sec < best)) best = sec;
+  });
+  s.repaired = log.length;
+  s.repairedKinds = kinds;
+  if (best) s.repairBestSec = best;
+  else delete s.repairBestSec;
+  s.repairMigrated = true;
+  wcs_stats_save(s);
+}
+/* 修复师档案（复用成就统计字段，避免多份数据源不一致） */
+function wcs_repair_profile() {
+  const s = wcs_stats();
+  const kinds = Array.isArray(s.repairedKinds) ? s.repairedKinds.filter(function (k) { return !!k; }) : [];
+  return {
+    count: Math.max(0, Number(s.repaired) || 0),
+    kinds: kinds,
+    bestSec: Math.max(0, Number(s.repairBestSec) || 0),
+    lastAt: Number(s.repairLastAt) || 0
+  };
+}
+/* 单件文物的修复次数与最佳用时（来源于归档，作为任务分配时的参考） */
+function wcs_repair_kind_stat(key) {
+  const rows = wcs_repair_log().filter(function (r) { return r.kind === key; });
+  let best = 0;
+  rows.forEach(function (r) {
+    const sec = Number(r.sec) || 0;
+    if (sec > 0 && (!best || sec < best)) best = sec;
+  });
+  return { times: rows.length, best: best };
+}
+/* 仅当修复真正完成时写档案：次数 +1、去重文物种类、刷新最佳用时、追加归档 */
+function wcs_repair_save(kind, sec) {
+  const p = wcs_repair_profile();
+  const kinds = p.kinds.slice();
+  if (kinds.indexOf(kind.key) < 0) kinds.push(kind.key);
+  wcs_stats_track({
+    repaired: p.count + 1,
+    repairedKinds: kinds,
+    repairBestSec: p.bestSec > 0 ? Math.min(p.bestSec, sec) : sec,
+    repairLastAt: Date.now()
+  });
+  wcs_repair_log_add({ kind: kind.key, name: kind.name, sec: sec, at: Date.now() });
+  wcs_repair_card_sync();
+}
+/* 修复评级（资质认定） */
+function wcs_repair_grade(sec) {
+  if (sec <= 60) return { level: '妙手', star: 3, tip: '手法利落，堪比馆藏修复师' };
+  if (sec <= 120) return { level: '巧手', star: 2, tip: '稳中有快，再接再厉' };
+  return { level: '匠心', star: 1, tip: '慢工出细活，修复讲的就是耐心' };
+}
+function wcs_repair_title(profile) {
+  const n = profile.kinds.length;
+  if (n >= wcs_repair_kinds.length) return '国宝修复师';
+  if (n >= 1) return '妙手修复师';
+  return '匠心学徒';
+}
+function wcs_repair_clock(ts) {
+  const d = new Date(ts);
+  if (isNaN(d.getTime())) return '--';
+  const pad = function (n) { return n < 10 ? '0' + n : '' + n; };
+  return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+}
+function wcs_repair_fmt(sec) {
+  const s = Math.max(0, Math.round(sec));
+  const m = Math.floor(s / 60);
+  const r = s % 60;
+  return (m > 0 ? m + ' 分 ' : '') + r + ' 秒';
+}
+/* 发现页卡片上的进度文案（进度追踪的可视入口） */
+function wcs_repair_card_sync() {
+  const el = document.getElementById('wcs_dc_game_state');
+  if (!el) return;
+  const p = wcs_repair_profile();
+  if (!p.count) {
+    el.textContent = '尚未开工 · ' + wcs_repair_kinds.length + ' 件国宝待修复';
+    return;
+  }
+  el.textContent = '已修复 ' + p.count + ' 次 · ' + p.kinds.length + '/' + wcs_repair_kinds.length + ' 件文物 · 最佳 ' + p.bestSec + ' 秒';
+}
+
+/* ---------- 修复台（Canvas 残片拼合） ---------- */
+function wcs_repair_mount(box, kind, hooks) {
+  hooks = hooks || {};
+  box.innerHTML = '';
+
+  const canvas = document.createElement('canvas');
+  canvas.className = 'wcs_game_canvas';
+  canvas.setAttribute('role', 'img');
+  canvas.setAttribute('aria-label', kind.name + ' 修复台，共 ' + WCS_REPAIR_TOTAL + ' 个待填充格');
+  box.appendChild(canvas);
+  const ctx = canvas.getContext('2d');
+  if (!ctx) {
+    box.innerHTML = '<div class="wcs_repair_fail">当前浏览器不支持 Canvas 绘图，无法开启修复台<br><small>请更换 Chrome / Edge 等现代浏览器后重试</small></div>';
+    return { dispose: function () { box.innerHTML = ''; } };
+  }
+
+  const st = {
+    W: 0, H: 0, dpr: 1,
+    grid: { x: 0, y: 0, w: 0, h: 0, cw: 0, ch: 0 },
+    placed: [], art: null, artSize: 0,
+    drag: null, wrong: -1, cursor: -1, focus: -1,
+    done: false, started: false, startAt: 0, elapsed: 0,
+    alive: true, retry: 0, ro: null, tick: null, raf: 0, wrongTimer: null
+  };
+  for (let i = 0; i < WCS_REPAIR_TOTAL; i++) st.placed.push(false);
+
+  /* 残片托盘：DOM 按钮承载缩略图，便于点击、键盘操作与无障碍朗读 */
+  const tray = document.createElement('div');
+  tray.className = 'wcs_repair_tray';
+  tray.setAttribute('role', 'toolbar');
+  tray.setAttribute('aria-label', '残片托盘');
+  for (let i = 0; i < WCS_REPAIR_TOTAL; i++) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'wcs_repair_shard wcs_btn_press';
+    btn.dataset.i = String(i);
+    btn.setAttribute('aria-label', '残片 ' + (i + 1) + '，按 Enter 放入当前高亮格');
+    const thumb = document.createElement('canvas');
+    thumb.width = 84;
+    thumb.height = 126;
+    btn.appendChild(thumb);
+    const no = document.createElement('b');
+    no.textContent = String(i + 1);
+    btn.appendChild(no);
+    tray.appendChild(btn);
+  }
+  box.appendChild(tray);
+
+  function cellRect(i) {
+    const g = st.grid;
+    const col = i % WCS_REPAIR_COL;
+    const row = Math.floor(i / WCS_REPAIR_COL);
+    return { x: g.x + col * g.cw, y: g.y + row * g.ch, col: col, row: row };
+  }
+
+  function layout() {
+    if (!st.alive) return;
+    const r = box.getBoundingClientRect();
+    /* 弹层动画 / 隐藏状态下尺寸可能为 0：按帧重试，最多 90 帧，避免白屏 */
+    if (!r.width || !r.height) {
+      if (st.retry++ < 90) requestAnimationFrame(layout);
+      else if (hooks.onFail) hooks.onFail('修复台尺寸获取失败，请调整窗口后重试');
+      return;
+    }
+    st.dpr = window.devicePixelRatio || 1;
+    st.W = Math.round(r.width);
+    st.H = Math.round(r.height);
+    canvas.width = Math.round(st.W * st.dpr);
+    canvas.height = Math.round(st.H * st.dpr);
+    canvas.style.width = st.W + 'px';
+    canvas.style.height = st.H + 'px';
+    measure();
+    draw();
+  }
+
+  function measure() {
+    const trayH = tray.offsetHeight || 80;
+    const availH = Math.max(180, st.H - trayH - 6);
+    const size = Math.max(150, Math.min(st.W * 0.62, availH * 0.88, 520));
+    const cw = size / WCS_REPAIR_COL;
+    const ch = size / WCS_REPAIR_ROW;
+    st.grid = {
+      x: st.W / 2 - size / 2,
+      y: Math.max(46, (availH - size) / 2 + 6),
+      w: size, h: size, cw: cw, ch: ch
+    };
+    /* 尺寸变化时重建纹样缓存，已归位残片状态不受影响 */
+    if (st.artSize !== Math.round(size)) {
+      st.artSize = Math.round(size);
+      st.art = wcs_repair_art(kind, st.artSize);
+    }
+    paintThumbs();
+  }
+
+  function paintThumbs() {
+    const g = st.grid;
+    if (!g.w || !st.art) return;
+    const btns = tray.querySelectorAll('.wcs_repair_shard');
+    for (let i = 0; i < btns.length; i++) {
+      const thumb = btns[i].querySelector('canvas');
+      const tc = thumb.getContext('2d');
+      if (!tc) continue;
+      tc.setTransform(1, 0, 0, 1, 0, 0);
+      tc.clearRect(0, 0, thumb.width, thumb.height);
+      const cell = cellRect(i);
+      /* 缩略图按残片在整图中的相对位置裁切，玩家可据此比对纹样 */
+      tc.scale(thumb.width / g.cw, thumb.height / g.ch);
+      tc.drawImage(st.art, g.x - cell.x, g.y - cell.y, g.w, g.h);
+      if (st.placed[i]) {
+        tc.setTransform(1, 0, 0, 1, 0, 0);
+        tc.fillStyle = 'rgba(8,17,27,0.62)';
+        tc.fillRect(0, 0, thumb.width, thumb.height);
+      }
+    }
+  }
+
+  function draw() {
+    if (!st.alive) return;
+    const g = st.grid;
+    if (!g.w) return;
+    ctx.setTransform(st.dpr, 0, 0, st.dpr, 0, 0);
+    ctx.clearRect(0, 0, st.W, st.H);
+
+    /* 台面底色 */
+    ctx.fillStyle = 'rgba(255,255,255,0.035)';
+    ctx.fillRect(g.x - 10, g.y - 10, g.w + 20, g.h + 20);
+    ctx.strokeStyle = 'rgba(212,165,116,0.32)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(g.x - 9.5, g.y - 9.5, g.w + 19, g.h + 19);
+
+    for (let i = 0; i < WCS_REPAIR_TOTAL; i++) {
+      const cell = cellRect(i);
+      if (st.placed[i]) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(cell.x, cell.y, g.cw, g.ch);
+        ctx.clip();
+        ctx.drawImage(st.art, g.x, g.y, g.w, g.h);
+        ctx.restore();
+        ctx.strokeStyle = 'rgba(212,165,116,0.85)';
+        ctx.lineWidth = 1.2;
+        ctx.strokeRect(cell.x + 0.5, cell.y + 0.5, g.cw - 1, g.ch - 1);
+        continue;
+      }
+      /* 空槽：虚线 + 序号，明确"该放哪一块" */
+      const hot = st.drag && st.drag.over === i;
+      const wrong = st.wrong === i;
+      if (hot || wrong) {
+        ctx.fillStyle = wrong ? 'rgba(200,16,46,0.22)' : 'rgba(212,165,116,0.14)';
+        ctx.fillRect(cell.x, cell.y, g.cw, g.ch);
+      }
+      ctx.setLineDash([6, 6]);
+      ctx.strokeStyle = wrong ? 'rgba(200,16,46,0.9)'
+        : (hot ? 'rgba(212,165,116,0.95)' : 'rgba(212,165,116,0.34)');
+      ctx.lineWidth = hot || wrong ? 1.8 : 1.1;
+      ctx.strokeRect(cell.x + 1, cell.y + 1, g.cw - 2, g.ch - 2);
+      ctx.setLineDash([]);
+      if (st.cursor === i) {
+        ctx.strokeStyle = 'rgba(212,165,116,0.75)';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(cell.x + 3, cell.y + 3, g.cw - 6, g.ch - 6);
+      }
+      ctx.fillStyle = 'rgba(245,230,211,0.22)';
+      ctx.font = '600 12px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(String(i + 1), cell.x + g.cw / 2, cell.y + g.ch / 2);
+      ctx.textBaseline = 'alphabetic';
+      ctx.textAlign = 'left';
+    }
+
+    /* 顶部进度条：修复进度追踪 */
+    const done = st.placed.filter(Boolean).length;
+    ctx.fillStyle = 'rgba(255,255,255,0.1)';
+    ctx.fillRect(16, 20, 132, 4);
+    ctx.fillStyle = '#D4A574';
+    ctx.fillRect(16, 20, 132 * (done / WCS_REPAIR_TOTAL), 4);
+    ctx.fillStyle = 'rgba(245,230,211,0.78)';
+    ctx.font = '600 12px sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText('残片 ' + done + ' / ' + WCS_REPAIR_TOTAL + ' · ' + kind.name, 16, 44);
+  }
+
+  function schedule() {
+    if (st.raf) return;
+    st.raf = requestAnimationFrame(function () { st.raf = 0; draw(); });
+  }
+
+  function status() {
+    if (!hooks.onStatus) return;
+    const done = st.placed.filter(Boolean).length;
+    const extra = st.started && !st.done ? ' · 用时 ' + wcs_repair_fmt(st.elapsed) : '';
+    hooks.onStatus(kind.name + ' · 残片 ' + done + '/' + WCS_REPAIR_TOTAL + extra);
+  }
+
+  function slotAt(clientX, clientY) {
+    const r = canvas.getBoundingClientRect();
+    const g = st.grid;
+    const x = clientX - r.left;
+    const y = clientY - r.top;
+    const col = Math.floor((x - g.x) / g.cw);
+    const row = Math.floor((y - g.y) / g.ch);
+    if (col < 0 || col >= WCS_REPAIR_COL || row < 0 || row >= WCS_REPAIR_ROW) return -1;
+    return row * WCS_REPAIR_COL + col;
+  }
+
+  function flashWrong(i) {
+    st.wrong = i;
+    if (st.wrongTimer) clearTimeout(st.wrongTimer);
+    st.wrongTimer = setTimeout(function () {
+      st.wrong = -1;
+      st.wrongTimer = null;
+      schedule();
+    }, 420);
+    schedule();
+  }
+
+  function makeGhost(i) {
+    const g = st.grid;
+    const cell = cellRect(i);
+    const ghost = document.createElement('canvas');
+    ghost.className = 'wcs_repair_ghost';
+    ghost.width = Math.round(g.cw * st.dpr);
+    ghost.height = Math.round(g.ch * st.dpr);
+    ghost.style.width = g.cw + 'px';
+    ghost.style.height = g.ch + 'px';
+    const gc = ghost.getContext('2d');
+    if (gc) {
+      gc.setTransform(st.dpr, 0, 0, st.dpr, 0, 0);
+      gc.globalAlpha = 0.94;
+      gc.drawImage(st.art, g.x - cell.x, g.y - cell.y, g.w, g.h);
+    }
+    document.body.appendChild(ghost);
+    return ghost;
+  }
+
+  function place(i) {
+    if (i < 0 || i >= WCS_REPAIR_TOTAL || st.placed[i] || st.done) return;
+    st.placed[i] = true;
+    if (!st.started) {
+      st.started = true;
+      st.startAt = Date.now();
+      if (!st.tick) {
+        st.tick = setInterval(function () {
+          if (!st.alive || st.done) return;
+          st.elapsed = Math.round((Date.now() - st.startAt) / 1000);
+          status();
+        }, 1000);
+      }
+    }
+    const btn = tray.querySelector('.wcs_repair_shard[data-i="' + i + '"]');
+    if (btn) {
+      btn.classList.add('wcs_used');
+      btn.setAttribute('aria-disabled', 'true');
+    }
+    /* 键盘流程：归位后光标自动移到下一个空槽，避免连续按 Enter 时误判 */
+    st.cursor = -1;
+    for (let k = 0; k < WCS_REPAIR_TOTAL; k++) {
+      if (!st.placed[k]) { st.cursor = k; break; }
+    }
+    paintThumbs();
+    status();
+    schedule();
+    if (st.placed.every(Boolean)) finish();
+  }
+
+  function tryPlace(fromIndex, slot) {
+    if (st.done || slot < 0) return;
+    if (slot === fromIndex) { place(fromIndex); return; }
+    flashWrong(slot);
+    window.liaoToast('纹样对不上，第 ' + (fromIndex + 1) + ' 块残片不属于这个位置');
+  }
+
+  function finish() {
+    st.done = true;
+    st.elapsed = Math.max(1, Math.round((Date.now() - st.startAt) / 1000));
+    if (st.tick) { clearInterval(st.tick); st.tick = null; }
+    draw();
+    wcs_repair_save(kind, st.elapsed);
+    status();
+    window.liaoToast('修复完成！' + kind.name + ' · 用时 ' + wcs_repair_fmt(st.elapsed));
+    if (hooks.onFinish) hooks.onFinish(st.elapsed, kind);
+  }
+
+  /* ---------- 拖拽交互 ---------- */
+  let ghost = null;
+  function startDrag(i, clientX, clientY) {
+    if (st.done || st.placed[i]) return;
+    st.focus = i;
+    st.drag = { i: i, over: -1, x: clientX, y: clientY };
+    ghost = makeGhost(i);
+    moveGhost(clientX, clientY);
+    schedule();
+  }
+  function moveGhost(x, y) {
+    if (!ghost) return;
+    const g = st.grid;
+    ghost.style.transform = 'translate3d(' + Math.round(x - g.cw / 2) + 'px,' + Math.round(y - g.ch / 2) + 'px,0)';
+  }
+  function onPointerMove(e) {
+    if (!st.drag) return;
+    st.drag.x = e.clientX;
+    st.drag.y = e.clientY;
+    moveGhost(e.clientX, e.clientY);
+    const over = slotAt(e.clientX, e.clientY);
+    if (over !== st.drag.over) {
+      st.drag.over = over;
+      schedule();
+    }
+  }
+  function onPointerUp(e) {
+    if (!st.drag) return;
+    const d = st.drag;
+    st.drag = null;
+    if (ghost && ghost.parentNode) ghost.parentNode.removeChild(ghost);
+    ghost = null;
+    const over = slotAt(e.clientX, e.clientY);
+    if (over >= 0) {
+      if (over === d.i) place(d.i);
+      else { flashWrong(over); window.liaoToast('纹样对不上，再比对一下残片'); }
+    }
+    schedule();
+  }
+
+  tray.addEventListener('pointerdown', function (e) {
+    const btn = e.target.closest ? e.target.closest('.wcs_repair_shard') : null;
+    if (!btn || st.done) return;
+    const i = Number(btn.dataset.i);
+    if (isNaN(i) || st.placed[i]) return;
+    e.preventDefault();
+    startDrag(i, e.clientX, e.clientY);
+  });
+  window.addEventListener('pointermove', onPointerMove, { passive: true });
+  window.addEventListener('pointerup', onPointerUp);
+  window.addEventListener('pointercancel', onPointerUp);
+
+  /* 键盘操作：聚焦残片后用方向键移动光标，Enter / 空格放入 */
+  tray.addEventListener('focusin', function (e) {
+    const btn = e.target.closest ? e.target.closest('.wcs_repair_shard') : null;
+    if (!btn) return;
+    const i = Number(btn.dataset.i);
+    if (isNaN(i)) return;
+    st.focus = i;
+    if (st.cursor < 0) {
+      for (let k = 0; k < WCS_REPAIR_TOTAL; k++) { if (!st.placed[k]) { st.cursor = k; break; } }
+    }
+    schedule();
+  });
+  tray.addEventListener('keydown', function (e) {
+    const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -WCS_REPAIR_COL, ArrowDown: WCS_REPAIR_COL }[e.key];
+    if (step !== undefined) {
+      if (st.cursor < 0) st.cursor = 0;
+      st.cursor = Math.max(0, Math.min(WCS_REPAIR_TOTAL - 1, st.cursor + step));
+      schedule();
+      e.preventDefault();
+      return;
+    }
+    if (e.key === 'Enter' || e.key === ' ') {
+      if (st.focus >= 0) {
+        tryPlace(st.focus, st.cursor);
+        e.preventDefault();
+      }
+    }
+  });
+
+  layout();
+  if (window.ResizeObserver) {
+    st.ro = new ResizeObserver(function () { layout(); });
+    st.ro.observe(box);
+  }
+  status();
+
+  return {
+    state: st,
+    dispose: function () {
+      st.alive = false;
+      if (st.ro) st.ro.disconnect();
+      if (st.tick) clearInterval(st.tick);
+      if (st.raf) cancelAnimationFrame(st.raf);
+      if (st.wrongTimer) clearTimeout(st.wrongTimer);
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', onPointerUp);
+      window.removeEventListener('pointercancel', onPointerUp);
+      if (ghost && ghost.parentNode) ghost.parentNode.removeChild(ghost);
+      box.innerHTML = '';
+    }
+  };
+}
+
+/* ---------- 修复台入口：任务选择 / 进度追踪 / 记录归档 / 资质认证 ---------- */
+function wcs_open_game() {
+  if (window.__wcs_game) { window.liaoToast('修复台已打开'); return; }
+  const modal = document.createElement('div');
+  modal.className = 'wcs_modal wcs_modal_solid';
+  modal.setAttribute('role', 'dialog');
+  modal.setAttribute('aria-modal', 'true');
+  modal.setAttribute('aria-label', '文物修复师');
+  modal.innerHTML =
+    '<div class="wcs_modal_head">' +
+      '<button class="wcs_cat_back wcs_btn_press" id="wcs_game_close" aria-label="关闭修复台">←</button>' +
+      '<div style="flex:1;min-width:0;"><h3 class="wcs_gold_text">文物修复师</h3><small id="wcs_game_sub" aria-live="polite">选择任务 · ' + wcs_repair_kinds.length + ' 件国宝待修复</small></div>' +
+      '<span class="wcs_viewer_tag">Canvas 互动</span>' +
+    '</div>' +
+    '<div class="wcs_repair_body">' +
+      '<div class="wcs_repair_home" id="wcs_repair_home"></div>' +
+      '<div class="wcs_game_box" id="wcs_game_box" hidden></div>' +
+    '</div>' +
+    '<div class="wcs_game_hint" id="wcs_game_hint">选 择 一 件 文 物 · 拖 动 残 片 到 虚 线 格 内 完 成 修 复</div>';
+  document.body.appendChild(modal);
+
+  const game = { modal: modal, handle: null, kind: null, inRound: false, done: false, confirmExit: false };
+  window.__wcs_game = game;
+  modal.querySelector('#wcs_game_close').addEventListener('click', wcs_close_game);
+  /* Esc 关闭：与返回按钮共用"未完成二次确认"逻辑 */
+  game.onEsc = function (e) { if (e.key === 'Escape') { e.preventDefault(); wcs_close_game(); } };
+  document.addEventListener('keydown', game.onEsc);
+
+  const home = modal.querySelector('#wcs_repair_home');
+  const box = modal.querySelector('#wcs_game_box');
+  const sub = modal.querySelector('#wcs_game_sub');
+  const hint = modal.querySelector('#wcs_game_hint');
+
+  function renderHome() {
+    const profile = wcs_repair_profile();
+    const log = wcs_repair_log();
+    const unlocked = wcs_ach_unlocked();
+    let html = '<div class="wcs_repair_sec">修复任务分配</div>';
+    wcs_repair_kinds.forEach(function (k) {
+      const stat = wcs_repair_kind_stat(k.key);
+      const stateText = stat.times > 0 ? '已修复 ' + stat.times + ' 次 · 最佳 ' + wcs_repair_fmt(stat.best) : '未修复 · 待分配';
+      html += '<button type="button" class="wcs_repair_task wcs_btn_press" data-key="' + k.key + '">' +
+        '<canvas width="120" height="120" data-thumb="' + k.key + '" aria-hidden="true"></canvas>' +
+        '<span class="wcs_repair_task_body">' +
+          '<b>' + k.name + '</b>' +
+          '<small>' + k.era + '</small>' +
+          '<em class="' + (stat.times > 0 ? 'wcs_done_text' : '') + '">' + stateText + '</em>' +
+        '</span>' +
+        '<span class="wcs_repair_task_go">开始修复 ›</span>' +
+      '</button>';
+    });
+
+    html += '<div class="wcs_repair_sec">资质认证</div>' +
+      '<div class="wcs_repair_cert">' +
+        '<b>' + wcs_repair_title(profile) + '</b>' +
+        '<small>已修复 ' + profile.count + ' 次 · 覆盖 ' + profile.kinds.length + '/' + wcs_repair_kinds.length + ' 件文物 · 最佳 ' + (profile.bestSec || '-') + ' 秒</small>' +
+        '<small>已点亮徽章 ' + unlocked.length + ' / ' + wcs_achievements.length + ' 枚</small>' +
+      '</div>';
+
+    html += '<div class="wcs_repair_sec">工作记录归档</div>';
+    if (!log.length) {
+      html += '<div class="wcs_repair_empty">暂无修复记录 · 完成一次修复后将自动归档（最近 ' + WCS_REPAIR_LOG_MAX + ' 条）</div>';
+    } else {
+      html += '<div class="wcs_repair_records">' + log.slice(0, 8).map(function (r) {
+        const grade = wcs_repair_grade(Number(r.sec) || 0);
+        return '<div class="wcs_repair_record">' +
+          '<span class="wcs_repair_record_name">' + r.name + '</span>' +
+          '<span class="wcs_repair_record_meta">' + wcs_repair_fmt(Number(r.sec) || 0) + ' · ' + grade.level + ' · ' + wcs_repair_clock(r.at) + '</span>' +
+        '</div>';
+      }).join('') + '</div>';
+      if (log.length > 8) html += '<div class="wcs_repair_more">仅展示最近 8 条，共 ' + log.length + ' 条归档记录</div>';
+    }
+    home.innerHTML = html;
+
+    /* 任务卡缩略图 */
+    wcs_repair_kinds.forEach(function (k) {
+      const c = home.querySelector('[data-thumb="' + k.key + '"]');
+      if (!c) return;
+      const tc = c.getContext('2d');
+      if (!tc) return;
+      tc.clearRect(0, 0, c.width, c.height);
+      tc.drawImage(wcs_repair_art(k, c.width), 0, 0, c.width, c.height);
+    });
+
+    Array.prototype.forEach.call(home.querySelectorAll('.wcs_repair_task'), function (btn) {
+      btn.addEventListener('click', function () { openTask(btn.dataset.key); });
+    });
+  }
+
+  function setHint(text) { hint.textContent = text; }
+
+  function backHome() {
+    if (game.handle && game.handle.dispose) {
+      try { game.handle.dispose(); } catch (e) {}
+    }
+    game.handle = null;
+    game.inRound = false;
+    game.done = false;
+    box.hidden = true;
+    box.innerHTML = '';
+    home.hidden = false;
+    sub.textContent = '选择任务 · ' + wcs_repair_kinds.length + ' 件国宝待修复';
+    setHint('选 择 一 件 文 物 · 拖 动 残 片 到 虚 线 格 内 完 成 修 复');
+    renderHome();
+    wcs_repair_card_sync();
+  }
+
+  function showResult(sec, kind) {
+    const grade = wcs_repair_grade(sec);
+    const stat = wcs_repair_kind_stat(kind.key);
+    const stars = new Array(3).fill('☆').map(function (s, i) { return i < grade.star ? '★' : '☆'; }).join('');
+    const ov = document.createElement('div');
+    ov.className = 'wcs_repair_result';
+    ov.setAttribute('role', 'alertdialog');
+    ov.innerHTML =
+      '<div class="wcs_repair_result_stars">' + stars + '</div>' +
+      '<h3 class="wcs_gold_text">修 复 完 成</h3>' +
+      '<p>' + kind.name + ' · 6 块残片全部归位</p>' +
+      '<p class="wcs_repair_result_meta">用时 ' + wcs_repair_fmt(sec) + ' · 评级「' + grade.level + '」· 该文物已修复 ' + stat.times + ' 次</p>' +
+      '<p class="wcs_repair_result_tip">' + grade.tip + '</p>' +
+      '<div class="wcs_repair_result_btns">' +
+        '<button type="button" class="wcs_repair_btn" data-act="again">再修一次</button>' +
+        '<button type="button" class="wcs_repair_btn wcs_repair_btn_ghost" data-act="other">换一件</button>' +
+        '<button type="button" class="wcs_repair_btn wcs_repair_btn_ghost" data-act="home">查看归档</button>' +
+      '</div>';
+    box.appendChild(ov);
+    ov.addEventListener('click', function (e) {
+      const btn = e.target.closest('[data-act]');
+      if (!btn) return;
+      const act = btn.dataset.act;
+      if (act === 'again') openTask(kind.key);
+      else if (act === 'other') backHome();
+      else wcs_close_game();
+    });
+  }
+
+  function openTask(key) {
+    const kind = wcs_repair_kinds.filter(function (k) { return k.key === key; })[0];
+    if (!kind) { window.liaoToast('任务不存在，请重新选择'); return; }
+    if (game.handle && game.handle.dispose) {
+      try { game.handle.dispose(); } catch (e) {}
+    }
+    game.handle = null;
+    game.kind = kind;
+    game.inRound = true;
+    game.done = false;
+    home.hidden = true;
+    box.hidden = false;
+    box.innerHTML = '';
+    sub.textContent = kind.name + ' · 残片 0/' + WCS_REPAIR_TOTAL;
+    setHint('拖 动 下 方 残 片 到 对 应 格 内 · 纹 样 对 不 上 会 被 退 回');
+    try {
+      game.handle = wcs_repair_mount(box, kind, {
+        onStatus: function (text) { sub.textContent = text; },
+        onFinish: function (sec, k) {
+          game.done = true;
+          showResult(sec, k);
+          setHint('点 击 左 上 角 返 回 · 或 在 结 果 面 板 中 再 修 一 次');
+        },
+        onFail: function (msg) {
+          box.innerHTML = '<div class="wcs_repair_fail">' + msg + '</div>';
+        }
+      });
+    } catch (e) {
+      box.innerHTML = '<div class="wcs_repair_fail">修复台启动失败，请返回后重试<br><small>' + (e && e.message ? e.message : '未知错误') + '</small></div>';
+      setHint('修复台异常 · 请点击左上角返回');
+    }
+  }
+
+  renderHome();
+  wcs_repair_card_sync();
+}
+
+function wcs_close_game() {
+  const g = window.__wcs_game;
+  if (!g) return;
+  /* 未完成的修复任务在关闭前二次确认，避免进度误丢 */
+  if (g.inRound && !g.done && !g.confirmExit) {
+    g.confirmExit = true;
+    window.liaoToast('本次修复尚未完成，再点一次返回将放弃进度');
+    setTimeout(function () { if (window.__wcs_game === g) g.confirmExit = false; }, 3200);
+    return;
+  }
+  if (g.handle && g.handle.dispose) {
+    try { g.handle.dispose(); } catch (e) {}
+  }
+  if (g.onEsc) document.removeEventListener('keydown', g.onEsc);
+  try { g.modal.remove(); } catch (e) {}
+  window.__wcs_game = null;
+  wcs_repair_card_sync();
+}
+
+/* —— 知识测验 + Canvas 分享卡 —— */
+const wcs_quiz_data = [
+  { q: '沈阳故宫始建于哪一年？', opts: ['1625', '1616', '1644'], a: 0 },
+  { q: '被誉为"中华第一龙"的红山玉龙出土于？', opts: ['新乐遗址', '三星他拉遗址', '牛河梁遗址'], a: 1 },
+  { q: '"世界红色海岸线"红海滩位于辽宁哪座城市？', opts: ['大连', '营口', '盘锦'], a: 2 },
+  { q: '锅包肉的口味特点是？', opts: ['清淡爽滑', '麻辣鲜香', '外酥里嫩，酸甜可口'], a: 2 },
+  { q: '二人转于哪一年列入国家级非物质文化遗产名录？', opts: ['2008', '2004', '2006'], a: 2 }
+];
+function wcs_open_quiz() {
+  const modal = document.createElement('div');
+  modal.className = 'wcs_modal';
+  modal.setAttribute('role', 'dialog');
+  modal.setAttribute('aria-modal', 'true');
+  modal.setAttribute('aria-label', '知识测验');
+  modal.innerHTML =
+    '<div class="wcs_modal_head">' +
+      '<button class="wcs_cat_back wcs_btn_press" id="wcs_quiz_close" aria-label="关闭测验">←</button>' +
+      '<div style="flex:1;min-width:0;"><h3 class="wcs_gold_text">知识测验</h3><small>辽宁文化 · 5 道问答</small></div>' +
+      '<span class="wcs_viewer_tag">Canvas 分享卡</span>' +
+    '</div>' +
+    '<div id="wcs_quiz_body" class="wcs_quiz_body"></div>';
+  document.body.appendChild(modal);
+  modal.querySelector('#wcs_quiz_close').addEventListener('click', function () { modal.remove(); });
+  window.__wcs_quiz = { idx: 0, score: 0, modal };
+  wcs_quiz_render();
+}
+function wcs_quiz_render() {
+  const st = window.__wcs_quiz;
+  const box = wcs_el('#wcs_quiz_body');
+  if (st.idx >= wcs_quiz_data.length) { wcs_quiz_result(); return; }
+  const item = wcs_quiz_data[st.idx];
+  box.innerHTML =
+    '<div class="wcs_quiz_progress">第 ' + (st.idx + 1) + ' / ' + wcs_quiz_data.length + ' 题 · 已答对 ' + st.score + ' 题</div>' +
+    '<div class="wcs_quiz_q">' + wcs_esc(item.q) + '</div>' +
+    '<div class="wcs_quiz_opts">' + item.opts.map((o, i) =>
+      '<button class="wcs_quiz_opt wcs_btn_press" data-i="' + i + '">' + String.fromCharCode(65 + i) + '. ' + wcs_esc(o) + '</button>'
+    ).join('') + '</div>';
+  box.querySelectorAll('.wcs_quiz_opt').forEach(function (b) {
+    b.addEventListener('click', function () {
+      const i = Number(b.dataset.i);
+      const right = i === item.a;
+      if (right) st.score++;
+      box.querySelectorAll('.wcs_quiz_opt').forEach(function (o2, j) {
+        if (j === item.a) o2.classList.add('wcs_right');
+        else if (j === i && !right) o2.classList.add('wcs_wrong');
+        o2.style.pointerEvents = 'none';
+      });
+      setTimeout(function () { st.idx++; wcs_quiz_render(); }, 900);
+    });
+  });
+}
+function wcs_quiz_result() {
+  const st = window.__wcs_quiz;
+  const total = wcs_quiz_data.length;
+  const score = st.score;
+  const pct = Math.round(score / total * 100);
+  wcs_quiz_save_best(pct);
+  wcs_stats_track({ quizTaken: (wcs_stats().quizTaken || 0) + 1, quizBest: Math.max(wcs_stats().quizBest || 0, Math.round(pct / 10)) });
+  const stars = score >= 5 ? '★★★★★' : score >= 4 ? '★★★★☆' : score >= 3 ? '★★★☆☆' : score >= 2 ? '★★☆☆☆' : score >= 1 ? '★☆☆☆☆' : '☆☆☆☆☆';
+  const box = wcs_el('#wcs_quiz_body');
+  box.className = 'wcs_quiz_body';
+  box.innerHTML =
+    '<div class="wcs_quiz_result">' +
+      '<div class="wcs_quiz_stars">' + stars + '</div>' +
+      '<div class="wcs_quiz_score wcs_gold_text">' + pct + '<small> 分</small></div>' +
+      '<p style="font-size:13px;color:rgba(245,230,211,0.6);">答对 ' + score + ' / ' + total + ' 题 · ' + (score >= 4 ? '辽文化达人！' : score >= 3 ? '再接再厉！' : '多多探索板块页再来挑战～') + '</p>' +
+      '<div class="wcs_quiz_share_card" id="wcs_share_card_box"></div>' +
+      '<div style="display:flex;gap:10px;">' +
+        '<button id="wcs_quiz_retry" class="wcs_sheet_btn wcs_ghost wcs_btn_press" style="flex:1;">再测一次</button>' +
+        '<button id="wcs_quiz_download" class="wcs_sheet_btn wcs_btn_press" style="flex:1;">保存分享卡</button>' +
+      '</div>' +
+    '</div>';
+  wcs_share_card(pct, score, total);
+  wcs_el('#wcs_quiz_retry').addEventListener('click', function () { st.idx = 0; st.score = 0; wcs_quiz_render(); });
+  wcs_el('#wcs_quiz_download').addEventListener('click', function () {
+    const c = window.__wcs_share_canvas;
+    if (!c) return;
+    const a = document.createElement('a');
+    a.href = c.toDataURL('image/png');
+    a.download = 'wcs_quiz-share.png';
+    a.click();
+    window.liaoToast('分享卡已生成，如未自动下载可长按图片保存');
+  });
+}
+function wcs_share_card(pct, score, total) {
+  const box = wcs_el('#wcs_share_card_box');
+  const canvas = document.createElement('canvas');
+  canvas.width = 800; canvas.height = 1000;
+  const ctx = canvas.getContext('2d');
+  const grad = ctx.createLinearGradient(0, 0, 0, 1000);
+  grad.addColorStop(0, '#0E1B2A');
+  grad.addColorStop(1, '#16283d');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 800, 1000);
+  // 金边
+  ctx.strokeStyle = 'rgba(212,165,116,0.6)';
+  ctx.lineWidth = 6;
+  ctx.strokeRect(30, 30, 740, 940);
+  ctx.strokeStyle = 'rgba(212,165,116,0.25)';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(46, 46, 708, 908);
+  // 波浪装饰
+  ctx.fillStyle = 'rgba(212,165,116,0.08)';
+  ctx.beginPath();
+  ctx.moveTo(0, 900);
+  ctx.quadraticCurveTo(200, 830, 400, 900);
+  ctx.quadraticCurveTo(600, 970, 800, 900);
+  ctx.lineTo(800, 1000); ctx.lineTo(0, 1000); ctx.closePath(); ctx.fill();
+  // 标题
+  ctx.textAlign = 'center';
+  ctx.font = 'bold 76px STKaiti, KaiTi, serif';
+  const tg = ctx.createLinearGradient(200, 0, 600, 0);
+  tg.addColorStop(0, '#E8C9A0'); tg.addColorStop(0.5, '#D4A574'); tg.addColorStop(1, '#E8C9A0');
+  ctx.fillStyle = tg;
+  ctx.fillText('辽 韵', 400, 190);
+  ctx.fillStyle = 'rgba(245,230,211,0.7)';
+  ctx.font = '22px sans-serif';
+  ctx.fillText('辽宁文化互动体验 · 知识测验成绩', 400, 250);
+  // 分数
+  ctx.fillStyle = tg;
+  ctx.font = 'bold 200px sans-serif';
+  ctx.fillText(String(pct), 400, 500);
+  ctx.fillStyle = 'rgba(245,230,211,0.55)';
+  ctx.font = '48px sans-serif';
+  ctx.fillText('分', 570, 500);
+  ctx.font = '24px sans-serif';
+  ctx.fillText('答对 ' + score + ' / ' + total + ' 题', 400, 580);
+  // 星星
+  const stars = score >= 5 ? '★★★★★' : score >= 4 ? '★★★★☆' : score >= 3 ? '★★★☆☆' : score >= 2 ? '★★☆☆☆' : score >= 1 ? '★☆☆☆☆' : '☆☆☆☆☆';
+  ctx.fillStyle = '#D4A574';
+  ctx.font = '40px sans-serif';
+  ctx.fillText(stars, 400, 680);
+  // 底部信息
+  ctx.fillStyle = 'rgba(245,230,211,0.5)';
+  ctx.font = '20px sans-serif';
+  ctx.fillText(new Date().toLocaleDateString('zh-CN'), 400, 830);
+  ctx.fillText('王传淞 · wcs-810 · 高级网页设计I', 400, 870);
+  box.appendChild(canvas);
+  window.__wcs_share_canvas = canvas;
+}
+
+/* —— 打卡日历 —— */
+function wcs_open_calendar() {
+  const modal = document.createElement('div');
+  modal.className = 'wcs_modal';
+  modal.setAttribute('role', 'dialog');
+  modal.setAttribute('aria-modal', 'true');
+  modal.setAttribute('aria-label', '打卡日历');
+  modal.innerHTML =
+    '<div class="wcs_modal_head">' +
+      '<button class="wcs_cat_back wcs_btn_press" id="wcs_cal_close" aria-label="关闭日历">←</button>' +
+      '<div style="flex:1;min-width:0;"><h3 class="wcs_gold_text">打卡日历</h3><small>每日一宝 · 连续打卡</small></div>' +
+      '<span class="wcs_viewer_tag">月历徽章</span>' +
+    '</div>' +
+    '<div id="wcs_cal_body" class="wcs_cal_body"></div>';
+  document.body.appendChild(modal);
+  modal.querySelector('#wcs_cal_close').addEventListener('click', function () { modal.remove(); });
+  window.__wcs_cal = { year: new Date().getFullYear(), month: new Date().getMonth() };
+  wcs_cal_render();
+}
+function wcs_cal_render() {
+  const st = window.__wcs_cal;
+  const dates = wcs_daily_dates();
+  const box = wcs_el('#wcs_cal_body');
+  const first = new Date(st.year, st.month, 1);
+  const days = new Date(st.year, st.month + 1, 0).getDate();
+  const lead = (first.getDay() + 6) % 7; // 周一开头
+  const today = new Date();
+  const tKey = today.getFullYear() + '-' + String(today.getMonth() + 1).padStart(2, '0') + '-' + String(today.getDate()).padStart(2, '0');
+  const curKey = st.year + '-' + String(st.month + 1).padStart(2, '0');
+  let html = '<div class="wcs_cal_head">' +
+    '<button class="wcs_cal_nav wcs_btn_press" id="wcs_cal_prev">‹</button>' +
+    '<b>' + st.year + ' 年 ' + (st.month + 1) + ' 月</b>' +
+    '<button class="wcs_cal_nav wcs_btn_press" id="wcs_cal_next">›</button></div>' +
+    '<div class="wcs_cal_grid">' +
+    ['一','二','三','四','五','六','日'].map(d => '<div class="wcs_cal_week">' + d + '</div>').join('');
+  for (let i = 0; i < lead; i++) html += '<div class="wcs_cal_day wcs_empty"></div>';
+  let monthDone = 0;
+  for (let d = 1; d <= days; d++) {
+    const key = curKey + '-' + String(d).padStart(2, '0');
+    const done = dates.includes(key);
+    if (done) monthDone++;
+    const cls = done ? ' wcs_done' : '';
+    const tCls = key === tKey ? ' wcs_today' : '';
+    html += '<div class="wcs_cal_day' + cls + tCls + '">' + d + '</div>';
+  }
+  html += '</div>';
+  // 连续/最长统计
+  const sorted = dates.slice().sort();
+  let streak = 0, longest = 0, cur = 0, prev = null;
+  sorted.forEach(function (k) {
+    const d = new Date(k + 'T00:00:00');
+    if (prev) {
+      const diff = (d - prev) / 864e5;
+      cur = diff === 1 ? cur + 1 : 1;
+    } else { cur = 1; }
+    longest = Math.max(longest, cur);
+    prev = d;
+  });
+  const lastKey = sorted.length ? sorted[sorted.length - 1] : '';
+  if (lastKey) {
+    const ld = new Date(lastKey + 'T00:00:00');
+    const diff = (today - ld) / 864e5;
+    streak = diff <= 1 ? sorted.length : 0;
+  }
+  html += '<div class="wcs_cal_stat">' +
+    '<div><b>' + streak + '</b><span>当前连续（天）</span></div>' +
+    '<div><b>' + longest + '</b><span>最长连续（天）</span></div>' +
+    '<div><b>' + dates.length + '</b><span>累计打卡（天）</span></div>' +
+  '</div>' +
+  (monthDone === days && days > 0 ? '<p style="text-align:center;margin-top:14px;font-size:12px;color:#ffd27f;">🏅 本月满勤徽章已点亮！</p>' : '');
+  box.innerHTML = html;
+  box.querySelector('#wcs_cal_prev').addEventListener('click', function () {
+    st.month--; if (st.month < 0) { st.month = 11; st.year--; } wcs_cal_render();
+  });
+  box.querySelector('#wcs_cal_next').addEventListener('click', function () {
+    st.month++; if (st.month > 11) { st.month = 0; st.year++; } wcs_cal_render();
+  });
+}
+
+/* 发现页入口绑定 */
+(function () {
+  wcs_el('#wcs_dc_game').addEventListener('click', wcs_open_game);
+  wcs_repair_migrate();
+  wcs_repair_card_sync();
+  wcs_el('#wcs_dc_quiz').addEventListener('click', wcs_open_quiz);
+  wcs_el('#wcs_dc_cal').addEventListener('click', wcs_open_calendar);
+  wcs_el('#wcs_dc_timeline').addEventListener('click', wcs_open_timeline);
+  wcs_el('#wcs_dc_ach').addEventListener('click', wcs_open_achievements);
+  wcs_el('#wcs_dc_papercut').addEventListener('click', wcs_open_papercut);
+  wcs_el('#wcs_dc_report').addEventListener('click', wcs_open_report);
+})();
+
+/* ---------- 个人中心与 AI 助手（阶段5） ---------- */
+function wcs_user_get() {
+  try { return JSON.parse(localStorage.getItem('wcs_user') || 'null'); } catch (e) { return null; }
+}
+function wcs_profile_render() {
+  const u = wcs_user_get();
+  const token = localStorage.getItem('wcs_token') || '';
+  const dates = wcs_daily_dates();
+  const daily = (function () { try { return JSON.parse(localStorage.getItem('wcs_daily') || '{}'); } catch (e) { return {}; } })();
+  const best = localStorage.getItem('wcs_quiz_best') || '-';
+  wcs_el('#wcs_stat_days').textContent = dates.length;
+  wcs_el('#wcs_stat_streak').textContent = daily.streak || 0;
+  wcs_el('#wcs_stat_quiz').textContent = best === '-' ? '-' : best + '分';
+  wcs_render_favs();
+  const nameEl = wcs_el('#wcs_user_name');
+  const subEl = wcs_el('#wcs_user_sub');
+  const act = wcs_el('#wcs_user_action');
+  const status = wcs_el('#wcs_ai_status');
+  if (u && token) {
+    nameEl.textContent = u.nickname || u.username || '游客';
+    subEl.textContent = '@' + (u.username || '') + ' · 登录状态已保持';
+    act.textContent = '退出登录';
+    act.href = 'javascript:void(0)';
+    act.onclick = function () {
+      localStorage.removeItem('wcs_token');
+      localStorage.removeItem('wcs_user');
+      window.liaoToast('已退出登录');
+      wcs_profile_render();
+    };
+    status.textContent = '大模型 · 在线';
+  } else {
+    nameEl.textContent = '未登录';
+    subEl.textContent = '登录后解锁 AI 文化助手与个人数据';
+    act.textContent = '登录 / 注册';
+    act.href = 'login.html?from=premium';
+    act.onclick = null;
+    status.textContent = '登录后可用';
+  }
+}
+function wcs_ai_append(text, who) {
+  const msgs = wcs_el('#wcs_ai_msgs');
+  const div = document.createElement('div');
+  div.className = 'wcs_ai_bubble ' + (who === 'u' ? 'wcs_u' : 'wcs_a');
+  div.textContent = text;
+  msgs.appendChild(div);
+  msgs.scrollTop = msgs.scrollHeight;
+  return div;
+}
+function wcs_ai_send() {
+  const input = wcs_el('#wcs_ai_input');
+  const q = input.value.trim();
+  if (!q) return;
+  const token = localStorage.getItem('wcs_token') || '';
+  if (!token) {
+    wcs_ai_append('请先点击右上角「登录 / 注册」登录（站点账号即可），登录后就能和我对话啦～', 'a');
+    return;
+  }
+  wcs_ai_append(q, 'u');
+  input.value = '';
+  const pending = wcs_ai_append('思考中…', 'a');
+  fetch('/api/ai/chat', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+    body: JSON.stringify({ question: q })
+  }).then(function (r) { return r.json(); }).then(function (j) {
+    console.log('[AI]', j);
+    if (j.code !== 0) console.error('[AI 错误]', j.code, j.msg);
+    pending.textContent = j.code === 0 ? j.data.answer : (j.code === 401 ? '登录状态已失效，请重新登录后再提问' : 'AI 助手暂时不可用：' + (j.msg || '未知错误'));
+    if (j.code === 0 && j.data && j.data.source === 'local') {
+      pending.textContent += '\n（本地知识库兜底 · 配置 DASHSCOPE_API_KEY 后可启用大模型）';
+    }
+  }).catch(function (e) {
+    console.error('[AI 请求失败]', e);
+    pending.textContent = '网络异常：请确认后端服务已启动（node backend/app.js，端口 8810）';
+  });
+}
+
+/* 测验最佳成绩记录（阶段5补充） */
+function wcs_quiz_save_best(pct) {
+  const old = parseInt(localStorage.getItem('wcs_quiz_best') || '0', 10);
+  if (pct > old) localStorage.setItem('wcs_quiz_best', String(pct));
+}
+
+/* ---------- 3D 立体展示弹层（补丁2，本地 CSS 3D 引擎 + 文物知识点） ---------- */
+function wcs_open_3d() {
+  const modal = document.createElement('div');
+  modal.className = 'wcs_modal';
+  modal.setAttribute('role', 'dialog');
+  modal.setAttribute('aria-modal', 'true');
+  modal.setAttribute('aria-label', '3D 立体展示');
+  modal.innerHTML =
+    '<div class="wcs_modal_head">' +
+      '<button class="wcs_cat_back wcs_btn_press" id="wcs_3d_close" aria-label="关闭立体展示">←</button>' +
+      '<div style="flex:1;min-width:0;"><h3 class="wcs_gold_text" id="wcs_3d_title">立体展示</h3><small id="wcs_3d_sub">拖动旋转 · 滚轮缩放 · 双指捏合</small></div>' +
+      '<span class="wcs_viewer_tag">3D 文物</span>' +
+    '</div>' +
+    '<div id="wcs_3d_box" class="wcs_3d_box"></div>' +
+    '<div id="wcs_3d_chips" class="wcs_3d_chips"></div>' +
+    '<div id="wcs_3d_info" class="wcs_3d_info"></div>' +
+    '<div class="wcs_game_hint">拖 动 旋 转 · 滚 轮 缩 放 · 近 距 离 欣 赏 文 物</div>';
+  document.body.appendChild(modal);
+  window.__wcs_3d = { modal, scene: null, key: 'ding' };
+  modal.querySelector('#wcs_3d_close').addEventListener('click', wcs_close_3d);
+  wcs_3d_render_chips();
+  wcs_3d_mount('ding');
+}
+function wcs_3d_render_chips() {
+  const box = wcs_el('#wcs_3d_chips');
+  box.innerHTML = Object.keys(wcs_3d_models).map(k =>
+    '<button class="wcs_3d_chip wcs_btn_press' + (k === window.__wcs_3d.key ? ' wcs_on' : '') + '" data-k="' + k + '">' + wcs_esc(wcs_3d_models[k].label) + '</button>'
+  ).join('');
+  box.querySelectorAll('.wcs_3d_chip').forEach(function (c) {
+    c.addEventListener('click', function () { wcs_3d_mount(c.dataset.k); });
+  });
+}
+function wcs_3d_mount(key) {
+  const st = window.__wcs_3d;
+  st.key = key;
+  const def = wcs_3d_models[key] || wcs_3d_models.ding;
+  if (st.scene && st.scene.dispose) { try { st.scene.dispose(); } catch (e) {} }
+  st.scene = null;
+  const box = wcs_el('#wcs_3d_box');
+  box.innerHTML = '';
+  try {
+    st.scene = wcs_3d_view(box, key, { interactive: true });
+  } catch (e) {
+    box.innerHTML = '<div style="height:100%;display:flex;align-items:center;justify-content:center;color:rgba(245,230,211,0.5);font-size:13px;">立体展示渲染失败</div>';
+  }
+  wcs_3d_render_chips();
+  // 文物信息卡 + 热点讲解
+  const info = wcs_el('#wcs_3d_info');
+  const hotspots = (def && def.hotspots) || [];
+  info.innerHTML =
+    '<h4 class="wcs_gold_text">' + wcs_esc(def.label) + '</h4>' +
+    '<div class="wcs_3d_meta">' + wcs_esc(def.era) + ' ｜ ' + wcs_esc(def.origin) + ' ｜ ' + wcs_esc(def.size) + '</div>' +
+    '<div class="wcs_3d_history">' + wcs_esc(def.history || '') + '</div>' +
+    '<div class="wcs_3d_hotspots">' + hotspots.map(h =>
+      '<button class="wcs_3d_hotspot wcs_btn_press" data-t="' + wcs_esc(h.text) + '">' + wcs_esc(h.label) + '</button>'
+    ).join('') + '</div>' +
+    '<div class="wcs_3d_hstext" id="wcs_3d_hstext" style="display:none;"></div>';
+  info.querySelectorAll('.wcs_3d_hotspot').forEach(function (b) {
+    b.addEventListener('click', function () {
+      const box2 = wcs_el('#wcs_3d_hstext');
+      box2.textContent = b.dataset.t;
+      box2.style.display = 'block';
+    });
+  });
+}
+function wcs_close_3d() {
+  if (window.__wcs_3d) {
+    if (window.__wcs_3d.scene && window.__wcs_3d.scene.dispose) {
+      try { window.__wcs_3d.scene.dispose(); } catch (e) {}
+    }
+    window.__wcs_3d.modal.remove();
+    window.__wcs_3d = null;
+  }
+}
+
+/* ---------- 收藏夹（补丁3） ---------- */
+function wcs_render_favs() {
+  const box = wcs_el('#wcs_fav_box');
+  if (!box) return;
+  const favs = wcs_favs();
+  if (!favs.length) {
+    box.innerHTML = '<div class="wcs_fav_empty">尚未收藏任何内容<br>浏览板块页，点击详情弹层右上角的 ♡ 即可收藏于此</div>';
+    return;
+  }
+  box.innerHTML = '<div class="wcs_fav_grid">' + favs.map(function (f, i) {
+    return '<div class="wcs_fav_card wcs_btn_press" data-i="' + i + '" role="button">' +
+      '<img src="' + wcs_esc(f.image) + '" alt="' + wcs_esc(f.name) + '" loading="lazy">' +
+      '<button class="wcs_fav_remove wcs_btn_press" data-rm="' + i + '" aria-label="取消收藏">✕</button>' +
+      '<div class="wcs_fav_card_body"><h4>' + wcs_esc(f.name) + '</h4><p>' + wcs_esc(f.desc) + '</p></div>' +
+    '</div>';
+  }).join('') + '</div>';
+  box.querySelectorAll('.wcs_fav_card').forEach(function (c) {
+    c.addEventListener('click', function (e) {
+      if (e.target.closest('.wcs_fav_remove')) return;
+      const f = favs[Number(c.dataset.i)];
+      wcs_cat_state.id = f.category || 'yun';
+      wcs_open_detail({ title: f.name, desc: f.desc, image: f.image });
+    });
+  });
+  box.querySelectorAll('.wcs_fav_remove').forEach(function (b) {
+    b.addEventListener('click', function (e) {
+      e.stopPropagation();
+      const f = favs[Number(b.dataset.rm)];
+      wcs_fav_toggle({ name: f.name });
+      wcs_render_favs();
+    });
+  });
+}
+
+/* ---------- 分享海报（补丁4，Canvas 生成 + 下载） ---------- */
+function wcs_draw_cover(ctx, img, x, y, w, h) {
+  const ir = img.width / img.height, r = w / h;
+  let sw, sh, sx, sy;
+  if (ir > r) { sh = img.height; sw = img.height * r; sx = (img.width - sw) / 2; sy = 0; }
+  else { sw = img.width; sh = img.width / r; sx = 0; sy = (img.height - sh) / 2; }
+  ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h);
+}
+function wcs_open_poster(it) {
+  const modal = document.createElement('div');
+  modal.className = 'wcs_modal';
+  modal.setAttribute('role', 'dialog');
+  modal.setAttribute('aria-modal', 'true');
+  modal.setAttribute('aria-label', '分享海报');
+  modal.innerHTML =
+    '<div class="wcs_modal_head">' +
+      '<button class="wcs_cat_back wcs_btn_press" id="wcs_poster_close" aria-label="关闭海报">←</button>' +
+      '<div style="flex:1;min-width:0;"><h3 class="wcs_gold_text">分享海报</h3><small>长按保存 · 一键下载</small></div>' +
+      '<span class="wcs_viewer_tag">分享卡</span>' +
+    '</div>' +
+    '<div class="wcs_quiz_body" style="overflow-y:auto;">' +
+      '<div class="wcs_modal_scroll" style="max-width:320px;">' +
+        '<div id="wcs_poster_box" style="border-radius:14px;overflow:hidden;border:1px solid rgba(212,165,116,0.4);box-shadow:0 10px 40px rgba(0,0,0,0.6);"></div>' +
+        '<button id="wcs_poster_download" class="wcs_poster_btn wcs_btn_press">保存海报</button>' +
+      '</div>' +
+    '</div>';
+  document.body.appendChild(modal);
+  modal.querySelector('#wcs_poster_close').addEventListener('click', function () { modal.remove(); });
+  const canvas = document.createElement('canvas');
+  canvas.width = 720; canvas.height = 960;
+  const ctx = canvas.getContext('2d');
+  const img = new Image();
+  img.onload = function () {
+    // 头图（cover 等比裁剪，不变形）
+    wcs_draw_cover(ctx, img, 0, 0, 720, 480);
+    const g = ctx.createLinearGradient(0, 300, 0, 480);
+    g.addColorStop(0, 'rgba(14,27,42,0)');
+    g.addColorStop(1, 'rgba(14,27,42,0.92)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 300, 720, 180);
+    // 底部
+    ctx.fillStyle = '#0E1B2A';
+    ctx.fillRect(0, 480, 720, 480);
+    // 金边
+    ctx.strokeStyle = 'rgba(212,165,116,0.55)';
+    ctx.lineWidth = 5;
+    ctx.strokeRect(24, 24, 672, 912);
+    // 分类 chip
+    const catName = (wcs_cat_cfg[wcs_cat_state.id] || {}).name || '辽韵';
+    ctx.font = 'bold 26px sans-serif';
+    ctx.fillStyle = '#D4A574';
+    ctx.textAlign = 'left';
+    ctx.fillText('「 ' + catName + ' 」', 48, 580);
+    // 标题
+    ctx.font = 'bold 58px STKaiti, KaiTi, serif';
+    const tg = ctx.createLinearGradient(48, 0, 620, 0);
+    tg.addColorStop(0, '#E8C9A0'); tg.addColorStop(0.5, '#D4A574'); tg.addColorStop(1, '#E8C9A0');
+    ctx.fillStyle = tg;
+    ctx.fillText(wcs_cat_name(it), 48, 660);
+    // 简介（自动换行，限制在安全区内）
+    ctx.font = '24px sans-serif';
+    ctx.fillStyle = 'rgba(245,230,211,0.75)';
+    const text = it.detail || it.desc || '';
+    let line = '', y = 730;
+    for (const ch of text) {
+      if (ctx.measureText(line + ch).width > 610) { ctx.fillText(line, 48, y); y += 40; line = ch; if (y > 840) break; }
+      else line += ch;
+    }
+    if (line && y <= 840) ctx.fillText(line, 48, y);
+    // 页脚（预留底部安全边距）
+    ctx.font = '20px sans-serif';
+    ctx.fillStyle = 'rgba(245,230,211,0.5)';
+    ctx.textAlign = 'center';
+    ctx.fillText('辽 韵 · 辽宁文化互动体验', 360, 872);
+    ctx.fillText('王传淞 · wcs-810 · ' + new Date().toLocaleDateString('zh-CN'), 360, 908);
+    canvas.style.cssText = 'width:100%;height:auto;display:block;';
+    wcs_el('#wcs_poster_box').appendChild(canvas);
+    window.__wcs_poster = canvas;
+  };
+  img.onerror = function () {
+    ctx.fillStyle = '#0E1B2A';
+    ctx.fillRect(0, 0, 720, 480);
+    ctx.font = 'bold 40px STKaiti, KaiTi, serif';
+    ctx.fillStyle = '#D4A574';
+    ctx.textAlign = 'center';
+    ctx.fillText('辽 韵', 360, 260);
+    canvas.style.cssText = 'width:100%;height:auto;display:block;';
+    wcs_el('#wcs_poster_box').appendChild(canvas);
+  };
+  img.src = it.image;
+  modal.querySelector('#wcs_poster_download').addEventListener('click', function () {
+    if (!window.__wcs_poster) return;
+    const a = document.createElement('a');
+    a.href = window.__wcs_poster.toDataURL('image/png');
+    a.download = 'wcs_share-poster.png';
+    a.click();
+    window.liaoToast('海报已生成，如未自动下载可长按图片保存');
+  });
+}
+
+/* ---------- 速览抽屉 + 文化时间轴（阶段7.1） ---------- */
+function wcs_open_quick(id) {
+  const q = (window.wcs_extra && window.wcs_extra.quick || []).find(x => x.id === id);
+  if (!q) { window.liaoToast('速览详情数据缺失'); return; }
+  const overlay = document.createElement('div');
+  overlay.className = 'wcs_overlay';
+  overlay.addEventListener('click', function () { overlay.remove(); });
+  const sheet = document.createElement('div');
+  sheet.className = 'wcs_sheet';
+  sheet.setAttribute('role', 'dialog');
+  sheet.setAttribute('aria-modal', 'true');
+  sheet.setAttribute('aria-label', q.title);
+  sheet.innerHTML =
+    '<div class="wcs_sheet_img"><img src="' + wcs_esc((q.photos[0] || {}).src || q.img) + '" alt="' + wcs_esc(q.title) + '">' +
+      '<div class="wcs_sheet_img_mask"></div>' +
+      '<div class="wcs_sheet_titlebox"><h3>' + wcs_esc(q.title) + '</h3><p>' + wcs_esc(q.tag) + ' · ' + wcs_esc(q.count) + ' · ' + wcs_esc(q.subtitle) + '</p></div>' +
+    '</div>' +
+    '<div class="wcs_sheet_body">' +
+      '<p class="wcs_sheet_desc">' + wcs_esc(q.intro) + '</p>' +
+      '<div class="wcs_qv_heading">特 色</div>' +
+      (q.features || []).map(f => '<div class="wcs_qv_feature"><b>' + wcs_esc(f[0]) + '</b><span>' + wcs_esc(f[1]) + '</span></div>').join('') +
+      '<div class="wcs_qv_heading">图 集</div>' +
+      '<div class="wcs_qv_photos">' + (q.photos || []).map(p =>
+        '<div class="wcs_qv_photo"><img src="' + wcs_esc(p.src) + '" alt="" loading="lazy"><span>' + wcs_esc(p.cap) + '</span></div>'
+      ).join('') + '</div>' +
+      '<p class="wcs_sheet_desc" style="margin-top:6px;">' + wcs_esc(q.background) + '</p>' +
+      '<div class="wcs_sheet_cta_wrap">' +
+        '<button class="wcs_sheet_cta wcs_btn_press" id="wcs_qv_go">' + wcs_esc((q.go || {}).label || '深 入 了 解') + '</button>' +
+      '</div>' +
+    '</div>';
+  overlay.appendChild(sheet);
+  document.body.appendChild(overlay);
+  sheet.addEventListener('click', function (e) { e.stopPropagation(); });
+  sheet.querySelector('#wcs_qv_go').addEventListener('click', function () {
+    overlay.remove();
+    const page = (q.go || {}).page;
+    if (page === 'timeline') wcs_open_timeline();
+    else if (page === 'map') { document.querySelector('.wcs_navitem[data-view="map"]').click(); }
+    else if (['jing', 'wei', 'feng', 'yun'].includes(page)) wcs_open_cat(page);
+    else window.liaoToast('即将呈现');
+  });
+}
+function wcs_open_timeline() {
+  const list = (window.wcs_extra && window.wcs_extra.timeline) || [];
+  const modal = document.createElement('div');
+  modal.className = 'wcs_modal';
+  modal.setAttribute('role', 'dialog');
+  modal.setAttribute('aria-modal', 'true');
+  modal.setAttribute('aria-label', '文化时间轴');
+  modal.innerHTML =
+    '<div class="wcs_modal_head">' +
+      '<button class="wcs_cat_back wcs_btn_press" id="wcs_tl_close" aria-label="关闭时间轴">←</button>' +
+      '<div style="flex:1;min-width:0;"><h3 class="wcs_gold_text">文化脉络 · 千年时间轴</h3><small>' + list.length + ' 段真实历史 · 从红山文化到当代</small></div>' +
+      '<span class="wcs_viewer_tag">时间轴</span>' +
+    '</div>' +
+    '<div class="wcs_timeline">' + list.map(t =>
+      '<div class="wcs_tl_item">' +
+        '<div class="wcs_tl_dot"></div>' +
+        '<span class="wcs_tl_year">' + wcs_esc(t.year) + '</span>' +
+        '<div class="wcs_tl_card">' +
+          '<img src="' + wcs_esc(t.img) + '" alt="' + wcs_esc(t.era) + '" loading="lazy">' +
+          '<div><h4>' + wcs_esc(t.era) + '<small>' + wcs_esc(t.title) + '</small></h4>' +
+          '<p>' + wcs_esc(t.desc) + '</p></div>' +
+        '</div>' +
+      '</div>'
+    ).join('') + '</div>';
+  document.body.appendChild(modal);
+  modal.querySelector('#wcs_tl_close').addEventListener('click', function () { modal.remove(); });
+}
+
+/* ---------- 成就系统（阶段7.2） ---------- */
+function wcs_stats() {
+  try {
+    const s = JSON.parse(localStorage.getItem('wcs_stats') || '{}');
+    s.viewedNames = s.viewedNames || [];
+    s.catsViewed = s.catsViewed || [];
+    return s;
+  } catch (e) { return { viewedNames: [], catsViewed: [] }; }
+}
+function wcs_stats_save(s) {
+  localStorage.setItem('wcs_stats', JSON.stringify(s));
+}
+const wcs_achievements = [
+  { id: 'first_view', name: '初识辽韵', desc: '首次浏览任意文化内容', icon: '🌟', cond: s => (s.viewedNames || []).length >= 1 },
+  { id: 'explorer', name: '文化探索者', desc: '浏览 5 项文化内容', icon: '🧭', cond: s => (s.viewedNames || []).length >= 5 },
+  { id: 'master', name: '辽东行者', desc: '浏览 15 项文化内容', icon: '🏯', cond: s => (s.viewedNames || []).length >= 15 },
+  { id: 'collector', name: '初涉典藏', desc: '收藏 3 项内容', icon: '📦', cond: s => wcs_favs().length >= 3 },
+  { id: 'guardian', name: '文化守护者', desc: '收藏 10 项内容', icon: '🛡️', cond: s => wcs_favs().length >= 10 },
+  { id: 'all_cat', name: '博闻强识', desc: '浏览过全部 4 个分类', icon: '📚', cond: s => (s.catsViewed || []).length >= 4 },
+  { id: 'video', name: '影史留观', desc: '观看首个图文赏析', icon: '🎬', cond: s => (s.videos || 0) >= 1 },
+  { id: 'quiz_start', name: '初试身手', desc: '完成首次文化答题', icon: '📝', cond: s => (s.quizTaken || 0) >= 1 },
+  { id: 'quiz_pass', name: '辽文化秀才', desc: '答题正确率达 60%', icon: '🎓', cond: s => (s.quizBest || 0) >= 6 },
+  { id: 'quiz_master', name: '辽文化状元', desc: '答题全部正确', icon: '👑', cond: s => (s.quizBest || 0) >= 10 },
+  { id: 'repair_first', name: '匠心初运', desc: '完成首次文物修复', icon: '🧩', cond: s => (s.repaired || 0) >= 1 },
+  { id: 'repair_speed', name: '妙手回春', desc: '60 秒内完成一次修复', icon: '⚡', cond: s => (s.repairBestSec || 0) > 0 && (s.repairBestSec || 0) <= 60 },
+  { id: 'repair_all', name: '国宝修复师', desc: '修复全部 3 件国宝文物', icon: '🏺', cond: s => (Array.isArray(s.repairedKinds) ? s.repairedKinds : []).filter(function (k) { return !!k; }).length >= wcs_repair_kinds.length },
+  { id: 'daily_7', name: '七日寻宝', desc: '每日一宝连续打卡 7 天', icon: '🔥', cond: s => (s.dailyStreak || 0) >= 7 }
+];
+function wcs_ach_unlocked() {
+  const s = wcs_stats();
+  s.favCount = wcs_favs().length;
+  try { s.dailyStreak = JSON.parse(localStorage.getItem('wcs_daily') || '{}').streak || 0; } catch (e) {}
+  return wcs_achievements.filter(a => a.cond(s));
+}
+function wcs_stats_track(patch) {
+  const s = wcs_stats();
+  const before = wcs_ach_unlocked().map(a => a.id);
+  Object.assign(s, patch);
+  wcs_stats_save(s);
+  const after = wcs_ach_unlocked().map(a => a.id);
+  after.forEach(function (id) {
+    if (!before.includes(id)) {
+      const a = wcs_achievements.find(x => x.id === id);
+      if (a) setTimeout(function () { window.liaoToast('成就解锁：' + a.icon + ' ' + a.name); }, 600);
+    }
+  });
+}
+function wcs_open_achievements() {
+  const unlocked = wcs_ach_unlocked();
+  const modal = document.createElement('div');
+  modal.className = 'wcs_modal';
+  modal.setAttribute('role', 'dialog');
+  modal.setAttribute('aria-modal', 'true');
+  modal.setAttribute('aria-label', '成就殿堂');
+  modal.innerHTML =
+    '<div class="wcs_modal_head">' +
+      '<button class="wcs_cat_back wcs_btn_press" id="wcs_ach_close" aria-label="关闭成就殿堂">←</button>' +
+      '<div style="flex:1;min-width:0;"><h3 class="wcs_gold_text">成就殿堂</h3><small>探索足迹 · 徽章记录</small></div>' +
+      '<span class="wcs_viewer_tag">徽章</span>' +
+    '</div>' +
+    '<div class="wcs_quiz_body" style="overflow-y:auto;justify-content:flex-start;">' +
+      '<div class="wcs_ach_summary"><b>' + unlocked.length + '</b><span>已解锁徽章 / 共 ' + wcs_achievements.length + ' 枚<br>浏览、收藏、答题、修复、打卡都会点亮对应徽章</span></div>' +
+      '<div class="wcs_ach_grid">' + wcs_achievements.map(a => {
+        const on = unlocked.some(x => x.id === a.id);
+        return '<div class="wcs_ach_badge' + (on ? '' : ' wcs_locked') + '">' +
+          '<div class="wcs_ach_icon">' + a.icon + '</div>' +
+          '<div><h5>' + wcs_esc(a.name) + '</h5><p>' + wcs_esc(a.desc) + '</p></div>' +
+        '</div>';
+      }).join('') + '</div>' +
+    '</div>';
+  document.body.appendChild(modal);
+  modal.querySelector('#wcs_ach_close').addEventListener('click', function () { modal.remove(); });
+}
+
+/* ---------- 剪纸游戏 + 探索报告长图（阶段7.3） ---------- */
+/* 满族团花剪纸纹样（7 × 7 格，1 表示需剪去的格子） */
+const wcs_papercut_pattern = [
+  [0, 0, 0, 1, 0, 0, 0],
+  [0, 1, 1, 1, 1, 1, 0],
+  [0, 1, 0, 1, 0, 1, 0],
+  [1, 1, 1, 1, 1, 1, 1],
+  [0, 1, 0, 1, 0, 1, 0],
+  [0, 1, 1, 1, 1, 1, 0],
+  [0, 0, 0, 1, 0, 0, 0]
+];
+function wcs_papercut_mount(box) {
+  box.innerHTML = '';
+  const canvas = document.createElement('canvas');
+  canvas.className = 'wcs_game_canvas';
+  box.appendChild(canvas);
+  const ctx = canvas.getContext('2d');
+  const st = { W: 0, H: 0, dpr: 1, paper: null, cell: 0, cuts: {}, cut: 0, targets: 0, wrong: 0, done: false, alive: true, ro: null, cutting: false };
+  wcs_papercut_pattern.forEach(function (row) {
+    row.forEach(function (v) { if (v) st.targets++; });
+  });
+  function layout() {
+    const r = box.getBoundingClientRect();
+    if (!r.width || !r.height) return;
+    st.dpr = window.devicePixelRatio || 1;
+    st.W = Math.round(r.width);
+    st.H = Math.round(r.height);
+    canvas.width = Math.round(st.W * st.dpr);
+    canvas.height = Math.round(st.H * st.dpr);
+    canvas.style.width = st.W + 'px';
+    canvas.style.height = st.H + 'px';
+    const size = Math.min(st.W * 0.8, st.H * 0.82);
+    st.cell = size / 7;
+    st.paper = { x: st.W / 2 - size / 2, y: st.H / 2 - size / 2, w: size, h: size };
+    draw();
+  }
+  function draw() {
+    ctx.setTransform(st.dpr, 0, 0, st.dpr, 0, 0);
+    ctx.clearRect(0, 0, st.W, st.H);
+    const p = st.paper;
+    ctx.fillStyle = 'rgba(200,16,46,0.06)';
+    ctx.fillRect(p.x - 10, p.y - 10, p.w + 20, p.h + 20);
+    /* 红纸底 */
+    const g = ctx.createLinearGradient(p.x, p.y, p.x + p.w, p.y + p.h);
+    g.addColorStop(0, '#d21b36');
+    g.addColorStop(0.5, '#c8102e');
+    g.addColorStop(1, '#9c0a22');
+    ctx.fillStyle = g;
+    ctx.fillRect(p.x, p.y, p.w, p.h);
+    /* 折纸参考线 */
+    ctx.strokeStyle = 'rgba(255,255,255,0.14)';
+    ctx.lineWidth = 1;
+    ctx.setLineDash([4, 5]);
+    for (let i = 1; i < 7; i++) {
+      const x = p.x + st.cell * i, y = p.y + st.cell * i;
+      ctx.beginPath(); ctx.moveTo(x, p.y); ctx.lineTo(x, p.y + p.h); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(p.x, y); ctx.lineTo(p.x + p.w, y); ctx.stroke();
+    }
+    ctx.setLineDash([]);
+    /* 已剪去的镂空 */
+    Object.keys(st.cuts).forEach(function (k) {
+      const ij = k.split('-');
+      const x = p.x + Number(ij[0]) * st.cell;
+      const y = p.y + Number(ij[1]) * st.cell;
+      ctx.fillStyle = '#0E1B2A';
+      ctx.fillRect(x + 1, y + 1, st.cell - 2, st.cell - 2);
+      ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(x + 1.5, y + 1.5, st.cell - 3, st.cell - 3);
+    });
+    /* 外框 */
+    ctx.strokeStyle = 'rgba(212,165,116,0.55)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(p.x, p.y, p.w, p.h);
+    /* 进度 */
+    ctx.fillStyle = 'rgba(245,230,211,0.85)';
+    ctx.font = '600 13px sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText('已剪 ' + st.cut + ' / ' + st.targets + (st.wrong ? ' · 误剪 ' + st.wrong : ''), 16, 26);
+    if (st.done) {
+      ctx.fillStyle = 'rgba(10,21,32,0.72)';
+      ctx.fillRect(0, 0, st.W, st.H);
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#D4A574';
+      ctx.font = 'bold 26px STKaiti, KaiTi, serif';
+      ctx.fillText('剪 纸 完 成', st.W / 2, st.H / 2 - 8);
+      ctx.fillStyle = 'rgba(245,230,211,0.75)';
+      ctx.font = '13px sans-serif';
+      ctx.fillText('满族团花纹样 · 共剪 ' + st.cut + ' 刀 · 误剪 ' + st.wrong + ' 刀', st.W / 2, st.H / 2 + 22);
+      ctx.fillText('点 击 左 上 角 返 回', st.W / 2, st.H / 2 + 50);
+    }
+  }
+  function cellAt(e) {
+    const r = canvas.getBoundingClientRect();
+    const x = e.clientX - r.left - st.paper.x;
+    const y = e.clientY - r.top - st.paper.y;
+    if (x < 0 || y < 0 || x >= st.paper.w || y >= st.paper.h) return null;
+    return { i: Math.floor(x / st.cell), j: Math.floor(y / st.cell) };
+  }
+  function cutAt(c) {
+    if (!c || st.done) return;
+    const key = c.i + '-' + c.j;
+    if (st.cuts[key]) return;
+    if (wcs_papercut_pattern[c.j] && wcs_papercut_pattern[c.j][c.i]) {
+      st.cuts[key] = 1;
+      st.cut++;
+      if (st.cut === st.targets) {
+        st.done = true;
+        window.liaoToast('剪纸完成！一刀未错 ' + (st.wrong ? '（误剪 ' + st.wrong + ' 刀）' : '❖'));
+      }
+    } else {
+      st.wrong++;
+    }
+    draw();
+  }
+  canvas.addEventListener('pointerdown', function (e) {
+    st.cutting = true;
+    cutAt(cellAt(e));
+  });
+  canvas.addEventListener('pointermove', function (e) {
+    if (st.cutting) cutAt(cellAt(e));
+  });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (n) {
+    canvas.addEventListener(n, function () { st.cutting = false; });
+  });
+  layout();
+  if (window.ResizeObserver) { st.ro = new ResizeObserver(layout); st.ro.observe(box); }
+  return {
+    dispose: function () {
+      st.alive = false;
+      if (st.ro) st.ro.disconnect();
+      box.innerHTML = '';
+    }
+  };
+}
+function wcs_open_papercut() {
+  const modal = document.createElement('div');
+  modal.className = 'wcs_modal';
+  modal.setAttribute('role', 'dialog');
+  modal.setAttribute('aria-modal', 'true');
+  modal.setAttribute('aria-label', '剪纸工坊');
+  modal.innerHTML =
+    '<div class="wcs_modal_head">' +
+      '<button class="wcs_cat_back wcs_btn_press" id="wcs_pc_close" aria-label="关闭剪纸游戏">←</button>' +
+      '<div style="flex:1;min-width:0;"><h3 class="wcs_gold_text">剪纸工坊</h3><small>点击 / 划过剪开纹样 · 完成满族剪纸</small></div>' +
+      '<span class="wcs_viewer_tag">Canvas 剪纸</span>' +
+    '</div>' +
+    '<div id="wcs_pc_box" class="wcs_game_box"></div>' +
+    '<div class="wcs_game_hint">点 击 或 划 过 纸 面 剪 开 纹 样 · 集 齐 团 花 图 案</div>';
+  document.body.appendChild(modal);
+  window.__wcs_pc = { modal, handle: null };
+  modal.querySelector('#wcs_pc_close').addEventListener('click', wcs_close_papercut);
+  try {
+    window.__wcs_pc.handle = wcs_papercut_mount(wcs_el('#wcs_pc_box'));
+  } catch (e) {
+    wcs_el('#wcs_pc_box').innerHTML = '<div style="height:100%;display:flex;align-items:center;justify-content:center;color:rgba(245,230,211,0.5);font-size:13px;">剪纸游戏启动失败，请刷新页面重试</div>';
+  }
+}
+function wcs_close_papercut() {
+  if (window.__wcs_pc) {
+    if (window.__wcs_pc.handle && window.__wcs_pc.handle.dispose) {
+      try { window.__wcs_pc.handle.dispose(); } catch (e) {}
+    }
+    window.__wcs_pc.modal.remove();
+    window.__wcs_pc = null;
+  }
+}
+function wcs_report_level(score) {
+  if (score >= 60) return { name: '文化传承人', emoji: '🏆' };
+  if (score >= 35) return { name: '辽韵知音', emoji: '🥇' };
+  if (score >= 15) return { name: '文化旅人', emoji: '🥈' };
+  return { name: '初入关东', emoji: '🌱' };
+}
+function wcs_open_report() {
+  const s = wcs_stats();
+  const favs = wcs_favs();
+  const dates = wcs_daily_dates();
+  const quizBest = parseInt(localStorage.getItem('wcs_quiz_best') || '0', 10);
+  try { s.dailyStreak = JSON.parse(localStorage.getItem('wcs_daily') || '{}').streak || 0; } catch (e) {}
+  const score = (s.viewedNames || []).length * 1 + favs.length * 2 + (s.videos || 0) * 2 + (s.quizTaken || 0) * 2 + (s.repaired || 0) * 3 + (s.dailyStreak || 0) * 2;
+  const level = wcs_report_level(score);
+  const unlocked = wcs_ach_unlocked();
+  const modal = document.createElement('div');
+  modal.className = 'wcs_modal';
+  modal.setAttribute('role', 'dialog');
+  modal.setAttribute('aria-modal', 'true');
+  modal.setAttribute('aria-label', '探索报告');
+  modal.innerHTML =
+    '<div class="wcs_modal_head">' +
+      '<button class="wcs_cat_back wcs_btn_press" id="wcs_rp_close" aria-label="关闭探索报告">←</button>' +
+      '<div style="flex:1;min-width:0;"><h3 class="wcs_gold_text">辽韵之旅 · 探索报告</h3><small>探索足迹汇总 · 长按保存</small></div>' +
+      '<span class="wcs_viewer_tag">Canvas 长图</span>' +
+    '</div>' +
+    '<div class="wcs_quiz_body" style="overflow-y:auto;">' +
+      '<div class="wcs_modal_scroll" style="max-width:280px;">' +
+        '<div id="wcs_rp_box" style="border-radius:14px;overflow:hidden;border:1px solid rgba(212,165,116,0.4);box-shadow:0 10px 40px rgba(0,0,0,0.6);"></div>' +
+        '<button id="wcs_rp_download" class="wcs_poster_btn wcs_btn_press">保存报告</button>' +
+      '</div>' +
+    '</div>';
+  document.body.appendChild(modal);
+  modal.querySelector('#wcs_rp_close').addEventListener('click', function () { modal.remove(); });
+  const canvas = document.createElement('canvas');
+  canvas.width = 720; canvas.height = 1120;
+  const ctx = canvas.getContext('2d');
+  const grad = ctx.createLinearGradient(0, 0, 0, 1120);
+  grad.addColorStop(0, '#0E1B2A'); grad.addColorStop(1, '#16283d');
+  ctx.fillStyle = grad; ctx.fillRect(0, 0, 720, 1120);
+  ctx.strokeStyle = 'rgba(212,165,116,0.55)'; ctx.lineWidth = 5; ctx.strokeRect(24, 24, 672, 1072);
+  ctx.textAlign = 'center';
+  ctx.font = 'bold 64px STKaiti, KaiTi, serif';
+  const tg = ctx.createLinearGradient(160, 0, 560, 0);
+  tg.addColorStop(0, '#E8C9A0'); tg.addColorStop(0.5, '#D4A574'); tg.addColorStop(1, '#E8C9A0');
+  ctx.fillStyle = tg;
+  ctx.fillText('辽韵之旅', 360, 150);
+  ctx.font = '26px sans-serif'; ctx.fillStyle = 'rgba(245,230,211,0.7)';
+  ctx.fillText('探 索 报 告', 360, 200);
+  // 等级
+  ctx.font = '44px sans-serif';
+  ctx.fillText(level.emoji + ' ' + level.name, 360, 300);
+  ctx.font = '20px sans-serif'; ctx.fillStyle = 'rgba(245,230,211,0.5)';
+  ctx.fillText('探索积分 ' + score, 360, 340);
+  // 数据网格
+  const rows = [
+    ['浏览内容', (s.viewedNames || []).length + ' 项'],
+    ['收藏珍品', favs.length + ' 件'],
+    ['图文赏析', (s.videos || 0) + ' 次'],
+    ['文物修复', (s.repaired || 0) + ' 次'],
+    ['测验最佳', quizBest ? quizBest + ' 分' : '未参加'],
+    ['打卡天数', dates.length + ' 天']
+  ];
+  let y = 400;
+  rows.forEach(function (r, i) {
+    const x = i % 2 === 0 ? 70 : 390;
+    const yy = y + Math.floor(i / 2) * 110;
+    ctx.fillStyle = 'rgba(255,255,255,0.05)';
+    ctx.fillRect(x, yy, 260, 90);
+    ctx.textAlign = 'center';
+    ctx.font = 'bold 30px sans-serif'; ctx.fillStyle = '#D4A574';
+    ctx.fillText(r[1], x + 130, yy + 46);
+    ctx.font = '18px sans-serif'; ctx.fillStyle = 'rgba(245,230,211,0.55)';
+    ctx.fillText(r[0], x + 130, yy + 74);
+  });
+  // 成就进度
+  const ay = y + 330;
+  ctx.textAlign = 'left';
+  ctx.font = 'bold 24px sans-serif'; ctx.fillStyle = 'rgba(245,230,211,0.85)';
+  ctx.fillText('成就徽章', 70, ay);
+  ctx.textAlign = 'right'; ctx.fillStyle = '#D4A574';
+  ctx.fillText(unlocked.length + ' / ' + wcs_achievements.length, 650, ay);
+  ctx.fillStyle = 'rgba(255,255,255,0.1)';
+  ctx.fillRect(70, ay + 16, 580, 16);
+  ctx.fillStyle = 'rgba(212,165,116,0.8)';
+  ctx.fillRect(70, ay + 16, Math.round(580 * unlocked.length / wcs_achievements.length), 16);
+  ctx.textAlign = 'center'; ctx.font = '30px sans-serif';
+  ctx.fillText(unlocked.map(a => a.icon).join(' '), 360, ay + 80);
+  // 页脚
+  ctx.font = '20px sans-serif'; ctx.fillStyle = 'rgba(245,230,211,0.5)';
+  ctx.fillText('王传淞 · wcs-810 · 高级网页设计I', 360, 1040);
+  ctx.fillText(new Date().toLocaleDateString('zh-CN'), 360, 1076);
+  canvas.style.cssText = 'width:100%;height:auto;display:block;';
+  wcs_el('#wcs_rp_box').appendChild(canvas);
+  window.__wcs_report = canvas;
+  modal.querySelector('#wcs_rp_download').addEventListener('click', function () {
+    if (!window.__wcs_report) return;
+    const a = document.createElement('a');
+    a.href = window.__wcs_report.toDataURL('image/png');
+    a.download = 'wcs_explore-report.png';
+    a.click();
+    window.liaoToast('探索报告已生成，如未自动下载可长按图片保存');
+  });
+}
+
+/* ---------- 视图切换（底部导航） ---------- */
+(function () {
+  document.querySelectorAll('.wcs_navitem').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      document.querySelectorAll('.wcs_navitem').forEach(b => b.classList.remove('wcs_active'));
+      btn.classList.add('wcs_active');
+      const v = btn.dataset.view;
+      wcs_show_view(v);
+      if (v === 'map') wcs_map_ensure();
+      if (v === 'profile') wcs_profile_render();
+      location.hash = v === 'home' ? 'home' : v;
+    });
+  });
+  // 板块页返回首页
+  wcs_el('#wcs_cat_back').addEventListener('click', function () {
+    wcs_show_view('home');
+    document.querySelectorAll('.wcs_navitem').forEach(b => b.classList.toggle('wcs_active', b.dataset.view === 'home'));
+    location.hash = 'home';
+  });
+  // hash 直达（板块 / 底部导航视图）
+  const h = (location.hash || '#home').replace('#', '');
+  if (['discover', 'map', 'profile'].includes(h)) {
+    const btn = document.querySelector('.wcs_navitem[data-view="' + h + '"]');
+    if (btn) btn.click();
+  } else if (['jing', 'wei', 'feng', 'yun'].includes(h)) {
+    wcs_open_cat(h);
+  }
+})();
+
+/* ---------- 初始化 ---------- */
+wcs_render_daily();
+wcs_render_quick();
+wcs_render_grid();
+wcs_el('#wcs_ai_send').addEventListener('click', wcs_ai_send);
+wcs_el('#wcs_ai_input').addEventListener('keydown', function (e) { if (e.key === 'Enter') wcs_ai_send(); });
+</script>
+</body>
+</html>

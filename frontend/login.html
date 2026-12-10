@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<!--
+  辽韵 · 辽宁文化互动体验应用 —— 登录页（必选页面）
+  姓名：王传淞（wcs-810）｜学号：810｜时间：2026-12-07｜大模型：DeepSeek-V4.1-Flash
+-->
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>辽韵 · 登录</title>
+  <link rel="stylesheet" href="css/wangchuansong.css">
+</head>
+<body>
+  <div class="wcs_page">
+    <header class="wcs_header">
+      <button class="wcs_header_back" onclick="location.href='index.html'"><svg class="wcs_icon"><use href="#wcs_ic-back"></use></svg></button>
+      <div class="wcs_header_title">登录</div>
+    </header>
+
+    <main class="wcs_auth_wrap">
+      <div class="wcs_card wcs_auth_card">
+        <div class="wcs_auth_title">辽韵 · 辽宁文化</div>
+        <div class="wcs_auth_sub">登录后体验收藏、个人中心等功能</div>
+
+        <form class="wcs_auth_form" novalidate>
+          <div class="wcs_form_group">
+            <label class="wcs_label">用户名</label>
+            <input class="wcs_input" type="text" name="username" placeholder="请输入用户名（3-16 位）" autocomplete="username">
+            <div class="wcs_error">用户名须为 3-16 位字母、数字或下划线</div>
+          </div>
+          <div class="wcs_form_group">
+            <label class="wcs_label">密码</label>
+            <input class="wcs_input" type="password" name="password" placeholder="请输入密码（至少 6 位）" autocomplete="current-password">
+            <div class="wcs_error">密码长度至少 6 位</div>
+          </div>
+          <button type="submit" class="wcs_btn wcs_btn_primary wcs_btn_block">登 录</button>
+        </form>
+
+        <div style="text-align:center;margin-top:16px;font-size:13px;color:rgba(245,240,232,.55);">
+          还没有账号？<a href="register.html" style="color:#d4a574;">立即注册</a>
+        </div>
+        <div class="wcs_hint" style="text-align:center;margin-top:14px;">测试账号：wcs / 810810</div>
+      </div>
+    </main>
+
+    <footer class="wcs_footer">
+      <div class="wcs_brand">辽韵 · 辽宁文化互动体验应用</div>
+      <div>传承 · 智绘 · 融合 ｜ 学号姓名 810-wcs</div>
+    </footer>
+  </div>
+
+  <script src="js/common.js"></script>
+  <script src="js/login.js"></script>
+</body>
+</html>

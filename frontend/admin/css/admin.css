@@ -1,0 +1,73 @@
+/* 姓名：王传淞（wcs-810）｜学号：810｜时间：2026-12-07｜大模型：DeepSeek-V4.1-Flash */
+/* 后台管理样式：顶栏、统计卡、图表、表格、分页、弹窗（类名统一 wcs_ 前缀） */
+
+.wcs_admin_page { max-width: 1100px; padding-bottom: 0; }
+.wcs_admin_main { padding: 16px 16px 24px; }
+.wcs_admin_footer { padding: 6px 20px 24px; }
+
+/* ---------- 顶栏 ---------- */
+.wcs_topbar {
+  position: sticky; top: 0; z-index: 20;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+  padding: 12px 16px;
+  background: rgba(13, 23, 38, .94);
+  border-bottom: 1px solid rgba(212, 165, 116, .18);
+  backdrop-filter: blur(8px);
+}
+.wcs_topbar_brand { font-size: 15px; font-weight: 700; color: #d4a574; letter-spacing: .08em; }
+.wcs_topbar_links { display: flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
+.wcs_topbar_link {
+  padding: 7px 12px; border-radius: 10px; font-size: 13px;
+  color: rgba(245, 240, 232, .72); border: 1px solid transparent;
+  transition: color .2s ease, border-color .2s ease, background .2s ease;
+}
+.wcs_topbar_link:hover { color: #f5f0e8; border-color: rgba(212, 165, 116, .35); }
+.wcs_topbar_link.is_on { color: #0d1726; font-weight: 600; background: linear-gradient(135deg, #d4a574, #b8864f); }
+.wcs_topbar_user { font-size: 12px; color: rgba(245, 240, 232, .5); }
+
+/* ---------- 统计卡 ---------- */
+.wcs_stat_cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 14px; }
+.wcs_stat_card { padding: 14px 16px; border-radius: 14px; background: rgba(255, 255, 255, .04); border: 1px solid rgba(212, 165, 116, .14); }
+.wcs_stat_num { font-size: 24px; font-weight: 700; color: #d4a574; line-height: 1.2; }
+.wcs_stat_label { margin-top: 4px; font-size: 12px; color: rgba(245, 240, 232, .55); }
+
+/* ---------- 图表 ---------- */
+.wcs_chart_card { margin-bottom: 14px; padding: 14px 16px; }
+.wcs_chart_card:hover { transform: none; }
+.wcs_chart { width: 100%; height: 260px; }
+
+/* ---------- 工具条 ---------- */
+.wcs_toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 12px; }
+.wcs_toolbar_search { flex: 1 1 220px; min-width: 180px; }
+
+/* ---------- 表格 ---------- */
+.wcs_table_wrap { overflow-x: auto; border-radius: 14px; border: 1px solid rgba(212, 165, 116, .14); background: rgba(255, 255, 255, .03); }
+.wcs_table { width: 100%; min-width: 640px; border-collapse: collapse; font-size: 13px; }
+.wcs_table th,
+.wcs_table td { padding: 10px 12px; text-align: left; border-bottom: 1px solid rgba(255, 255, 255, .06); color: rgba(245, 240, 232, .85); }
+.wcs_table th { background: rgba(212, 165, 116, .08); color: #d4a574; font-weight: 600; white-space: nowrap; }
+.wcs_table tbody tr:last-child td { border-bottom: none; }
+.wcs_td_ops { white-space: nowrap; }
+.wcs_badge_cat { display: inline-block; padding: 2px 8px; border-radius: 8px; font-size: 12px; color: #d4a574; background: rgba(212, 165, 116, .14); }
+.wcs_link_btn { padding: 2px 6px; border: none; background: none; color: #d4a574; font-size: 13px; cursor: pointer; }
+.wcs_link_btn.is_danger { color: #e07a7a; }
+
+/* ---------- 分页 ---------- */
+.wcs_admin_pager { display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin-top: 12px; font-size: 13px; color: rgba(245, 240, 232, .6); }
+.wcs_pager_info { margin-right: auto; }
+.wcs_pager_btn { padding: 6px 12px; border-radius: 10px; border: 1px solid rgba(212, 165, 116, .3); background: transparent; color: #d4a574; font-size: 13px; cursor: pointer; }
+.wcs_pager_btn:disabled { opacity: .35; cursor: not-allowed; }
+
+/* ---------- 弹窗 ---------- */
+.wcs_admin_mask { position: fixed; inset: 0; z-index: 60; display: none; align-items: center; justify-content: center; padding: 20px; background: rgba(4, 9, 16, .74); }
+.wcs_admin_mask.is_open { display: flex; }
+.wcs_admin_dialog { width: min(560px, 100%); max-height: 88vh; overflow: auto; padding: 18px; border-radius: 16px; background: #101c2d; border: 1px solid rgba(212, 165, 116, .25); box-shadow: 0 20px 60px rgba(0, 0, 0, .55); }
+.wcs_admin_dialog_title { margin-bottom: 14px; font-size: 16px; font-weight: 600; color: #f5f0e8; }
+.wcs_admin_form .wcs_form_group { margin-bottom: 12px; }
+.wcs_admin_form textarea.wcs_input { min-height: 90px; resize: vertical; }
+.wcs_admin_dialog_actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 6px; }
+
+/* ---------- 登录页 ---------- */
+.wcs_admin_login_head { padding: 14px 16px; border-bottom: 1px solid rgba(212, 165, 116, .18); }
+.wcs_admin_login { display: flex; align-items: center; justify-content: center; min-height: calc(100vh - 240px); padding: 24px 16px; }
+.wcs_admin_login .wcs_card { width: min(400px, 100%); }

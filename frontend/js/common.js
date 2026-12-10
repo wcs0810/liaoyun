@@ -1,0 +1,163 @@
+/**
+ * 辽韵 · 辽宁文化互动体验应用 —— 公共脚本
+ * 姓名：王传淞（wcs-810）｜学号：810｜时间：2026-12-07｜大模型：DeepSeek-V4.1-Flash
+ * 职责：SVG 图标注入、统一 fetch 封装、登录态与鉴权、公共布局渲染、Toast
+ * 命名约定：所有变量/函数以 wcs_ 开头
+ */
+'use strict';
+
+/* ============ 本地 SVG 图标雪碧图（iconfont 方案） ============ */
+/* 图标源文件：fonts/iconfont.svg（与下方内联兜底内容同源）。
+   首屏先用内联兜底即时可用，随后以 iconfont.svg 的实际内容为准同步，
+   保证资产文件被真正引用；file:// 直接打开或文件缺失时保留兜底不影响显示。 */
+const wcs_js_base = (document.currentScript && document.currentScript.src)
+  ? document.currentScript.src.replace(/[^/]*$/, '')
+  : '';
+const wcs_ICON_SPRITE = `
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
+  <symbol id="wcs_ic-home" viewBox="0 0 24 24"><path d="M12 3l9 8h-3v9h-5v-6h-2v6H6v-9H3l9-8z"/></symbol>
+  <symbol id="wcs_ic-grid" viewBox="0 0 24 24"><path d="M4 4h6v6H4V4zm10 0h6v6h-6V4zM4 14h6v6H4v-6zm10 0h6v6h-6v-6z"/></symbol>
+  <symbol id="wcs_ic-search" viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27a6.5 6.5 0 1 0-.7.7l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0A4.5 4.5 0 1 1 14 9.5 4.5 4.5 0 0 1 9.5 14z"/></symbol>
+  <symbol id="wcs_ic-user" viewBox="0 0 24 24"><path d="M12 12a4 4 0 1 0-4-4 4 4 0 0 0 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></symbol>
+  <symbol id="wcs_ic-heart" viewBox="0 0 24 24"><path d="M12 21s-7.5-4.6-10-9.3C.3 8.6 2.2 5 5.5 5 7.4 5 9 6 12 8c3-2 4.6-3 6.5-3 3.3 0 5.2 3.6 3.5 6.7C19.5 16.4 12 21 12 21z"/></symbol>
+  <symbol id="wcs_ic-location" viewBox="0 0 24 24"><path d="M12 2a7 7 0 0 0-7 7c0 5.25 7 13 7 13s7-7.75 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6a2.5 2.5 0 0 1 0 5.5z"/></symbol>
+  <symbol id="wcs_ic-back" viewBox="0 0 24 24"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></symbol>
+  <symbol id="wcs_ic-right" viewBox="0 0 24 24"><path d="M12 4l-1.41 1.41L16.17 11H4v2h12.17l-5.58 5.59L12 20l8-8-8-8z"/></symbol>
+  <symbol id="wcs_ic-star" viewBox="0 0 24 24"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21 12 17.27z"/></symbol>
+  <symbol id="wcs_ic-clock" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm4.2 14.2L11 13V7h1.5v5.2l4.5 2.7-.8 1.3z"/></symbol>
+  <symbol id="wcs_ic-eye" viewBox="0 0 24 24"><path d="M12 4.5C7 4.5 2.7 7.6 1 12c1.7 4.4 6 7.5 11 7.5s9.3-3.1 11-7.5c-1.7-4.4-6-7.5-11-7.5zm0 12.5a5 5 0 1 1 5-5 5 5 0 0 1-5 5zm0-8a3 3 0 1 0 3 3 3 3 0 0 0-3-3z"/></symbol>
+  <symbol id="wcs_ic-plus" viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></symbol>
+  <symbol id="wcs_ic-edit" viewBox="0 0 24 24"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></symbol>
+  <symbol id="wcs_ic-trash" viewBox="0 0 24 24"><path d="M6 19a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></symbol>
+  <symbol id="wcs_ic-logout" viewBox="0 0 24 24"><path d="M17 7l-1.41 1.41L18.17 11H8v2h10.17l-2.58 2.59L17 17l5-5-5-5zM4 5h8V3H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h8v-2H4V5z"/></symbol>
+  <symbol id="wcs_ic-info" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm1 15h-2v-6h2zm0-8h-2V7h2z"/></symbol>
+  <symbol id="wcs_ic-chat" viewBox="0 0 24 24"><path d="M20 2H4a2 2 0 0 0-2 2v18l4-4h14a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2z"/></symbol>
+  <symbol id="wcs_ic-fire" viewBox="0 0 24 24"><path d="M12 2s-5 4.5-5 10a5 5 0 0 0 10 0c0-1.5-.5-3-1.2-4.2-.6 1-1.6 1.7-2.8 1.7C11 9.5 10 8.5 10 6c0-1.5.5-3 2-4z"/></symbol>
+  <symbol id="wcs_ic-dashboard" viewBox="0 0 24 24"><path d="M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z"/></symbol>
+  <symbol id="wcs_ic-folder" viewBox="0 0 24 24"><path d="M10 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-8l-2-2z"/></symbol>
+  <symbol id="wcs_ic-image" viewBox="0 0 24 24"><path d="M21 19V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2zM8.5 13.5l2.5 3 3.5-4.5 4.5 6H5l3.5-4.5z"/></symbol>
+</svg>`;
+
+function wcs_icon(name, cls) {
+  const c = cls ? ' class="' + cls + '"' : ' class="wcs_icon"';
+  return '<svg' + c + '><use href="#wcs_ic-' + name + '"></use></svg>';
+}
+
+function wcs_injectSprite() {
+  if (document.querySelector('.wcs_sprite_host')) return;
+  const host = document.createElement('div');
+  host.className = 'wcs_sprite_host';
+  host.style.display = 'none';
+  host.innerHTML = wcs_ICON_SPRITE;
+  document.body.appendChild(host);
+  fetch(wcs_js_base + '../fonts/iconfont.svg')
+    .then((r) => (r.ok ? r.text() : ''))
+    .then((svg) => { if (svg && svg.indexOf('<symbol') > -1) host.innerHTML = svg; })
+    .catch(() => {});
+}
+
+/* ============ 登录态与令牌 ============ */
+function wcs_getToken() { return localStorage.getItem('wcs_token') || ''; }
+function wcs_setToken(t) { localStorage.setItem('wcs_token', t); }
+function wcs_getUser() {
+  try { return JSON.parse(localStorage.getItem('wcs_user') || 'null'); } catch { return null; }
+}
+function wcs_setUser(u) { localStorage.setItem('wcs_user', JSON.stringify(u)); }
+function wcs_isLogin() { return !!wcs_getToken(); }
+/* 退出登录：先通知后端注销令牌并清除管理员 Cookie，再清理本地登录态 */
+function wcs_logout() {
+  const token = wcs_getToken();
+  localStorage.removeItem('wcs_token');
+  localStorage.removeItem('wcs_user');
+  if (token) {
+    fetch('/api/user/logout', { method: 'POST', headers: { 'Authorization': 'Bearer ' + token } }).catch(() => {});
+  }
+}
+
+/* ============ 统一 fetch 封装（响应格式 {code,msg,data}） ============ */
+/* 服务器返回的数据与错误信息同时输出到浏览器控制台，便于调试 */
+async function wcs_api(path, options = {}) {
+  const opts = {
+    method: options.method || 'GET',
+    headers: { 'Content-Type': 'application/json' },
+  };
+  const token = wcs_getToken();
+  if (token) opts.headers['Authorization'] = 'Bearer ' + token;
+  if (options.body) opts.body = JSON.stringify(options.body);
+  let json;
+  try {
+    const res = await fetch(path, opts);
+    json = await res.json();
+  } catch (e) {
+    console.error('[API 请求失败]', path, e);
+    return { code: -1, msg: '网络请求失败', data: null };
+  }
+  console.log('[API]', opts.method, path, json);
+  if (json.code === 401) {
+    console.error('[API 未登录]', path, json.msg);
+    wcs_logout();
+    if (location.pathname.endsWith('/profile.html')) location.href = 'login.html';
+    return json;
+  }
+  if (json.code !== 0) console.error('[API 业务错误]', path, json.code, json.msg);
+  return json;
+}
+
+/* ============ 工具函数 ============ */
+function wcs_query(key) { return new URLSearchParams(location.search).get(key); }
+function wcs_esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, (m) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+  }[m]));
+}
+function wcs_toast(msg) {
+  let t = document.querySelector('.wcs_toast');
+  if (!t) { t = document.createElement('div'); t.className = 'wcs_toast'; document.body.appendChild(t); }
+  t.textContent = msg;
+  requestAnimationFrame(() => t.classList.add('wcs_show'));
+  clearTimeout(t._timer);
+  t._timer = setTimeout(() => t.classList.remove('wcs_show'), 2200);
+}
+
+/* ============ 底部导航渲染 ============ */
+function wcs_renderNav(active) {
+  const items = [
+    { key: 'index', name: 'home', label: '首页', href: 'index.html' },
+    { key: 'list', name: 'grid', label: '列表', href: 'list.html' },
+    { key: 'search', name: 'search', label: '搜索', href: 'search.html' },
+    { key: 'profile', name: 'user', label: '我的', href: 'profile.html' },
+  ];
+  let html = '<nav class="wcs_bottomnav">';
+  items.forEach((it) => {
+    const act = it.key === active ? ' wcs_active' : '';
+    html += '<a class="wcs_navitem' + act + '" href="' + it.href + '">' +
+      wcs_icon(it.name) + '<span class="wcs_navlabel">' + it.label + '</span></a>';
+  });
+  html += '</nav>';
+  return html;
+}
+
+/* ============ 页头渲染 ============ */
+function wcs_renderHeader(title, opt) {
+  opt = opt || {};
+  let html = '<header class="wcs_header">';
+  if (opt.back) {
+    html += '<button class="wcs_header_back" onclick="history.back()">' + wcs_icon('back') + '</button>';
+  }
+  html += '<div class="wcs_header_title">' + wcs_esc(title) + '</div>';
+  if (opt.right) html += opt.right;
+  html += '</header>';
+  return html;
+}
+
+/* ============ 页脚渲染 ============ */
+function wcs_renderFooter() {
+  return '<footer class="wcs_footer">' +
+    '<div class="wcs_brand">辽韵 · 辽宁文化互动体验应用</div>' +
+    '<div>传承 · 智绘 · 融合 ｜ 学号姓名 810-wcs</div>' +
+    '<div>本网站为课程实验作品，图片素材均为本地资源</div>' +
+    '</footer>';
+}
+
+/* ============ 初始化 ============ */
+document.addEventListener('DOMContentLoaded', wcs_injectSprite);

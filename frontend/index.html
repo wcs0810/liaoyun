@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<!--
+  辽韵 · 辽宁文化互动体验应用 —— 首页（一级页面）
+  姓名：王传淞（wcs-810）｜学号：810｜时间：2026-12-07｜大模型：DeepSeek-V4.1-Flash
+-->
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>辽韵 · 辽宁文化互动体验应用 - 首页</title>
+  <link rel="stylesheet" href="css/wangchuansong.css">
+</head>
+<body>
+  <div class="wcs_page">
+    <!-- Canvas 背景粒子 -->
+    <canvas class="wcs_canvas_bg"></canvas>
+
+    <header class="wcs_header">
+      <div class="wcs_header_title wcs_glow_text">辽韵 · 辽宁文化</div>
+      <div class="wcs_header_sub">传承 · 智绘 · 融合</div>
+    </header>
+
+    <main class="wcs_main">
+      <!-- 互动体验主应用入口（premium.html，3D/地图/游戏/AI） -->
+      <a href="premium.html" class="wcs_premium_entry" aria-label="进入辽韵互动体验主应用">
+        <span class="wcs_premium_entry_icon">韵</span>
+        <span class="wcs_premium_entry_text">
+          <b>辽韵 · 互动体验主应用</b>
+          <i>3D 文物 · 文化地图 · 修复师游戏 · AI 助手</i>
+        </span>
+        <span class="wcs_premium_entry_arrow">›</span>
+      </a>
+
+      <!-- 轮播图 -->
+      <div class="wcs_swiper">
+        <div class="wcs_swiper_track"></div>
+        <div class="wcs_swiper_dots"></div>
+      </div>
+
+      <!-- 分类 tab 选项卡 -->
+      <div class="wcs_tabs"></div>
+
+      <!-- 推荐内容网格 -->
+      <div class="wcs_grid"></div>
+      <div class="wcs_loading">正在加载…</div>
+
+      <!-- 全站页面入口（规则要求：各页面须在首页提供超链接入口，detail 详情页除外） -->
+      <nav class="wcs_page_links" aria-label="全站页面入口">
+        <a class="wcs_page_link" href="index.html">首页</a>
+        <a class="wcs_page_link" href="premium.html">互动主应用</a>
+        <a class="wcs_page_link" href="list.html">文化列表</a>
+        <a class="wcs_page_link" href="search.html">内容搜索</a>
+        <a class="wcs_page_link" href="profile.html">个人中心</a>
+        <a class="wcs_page_link" href="about.html">关于辽韵</a>
+        <a class="wcs_page_link" href="login.html">用户登录</a>
+        <a class="wcs_page_link" href="register.html">用户注册</a>
+      </nav>
+    </main>
+
+    <footer class="wcs_footer">
+      <div class="wcs_brand">辽韵 · 辽宁文化互动体验应用</div>
+      <div>传承 · 智绘 · 融合 ｜ 学号姓名 810-wcs</div>
+      <div>本网站为课程实验作品，图片素材均为本地资源</div>
+    </footer>
+
+    <nav class="wcs_bottomnav">
+      <a class="wcs_navitem wcs_active" href="index.html"><svg class="wcs_icon"><use href="#wcs_ic-home"></use></svg><span class="wcs_navlabel">首页</span></a>
+      <a class="wcs_navitem" href="list.html"><svg class="wcs_icon"><use href="#wcs_ic-grid"></use></svg><span class="wcs_navlabel">列表</span></a>
+      <a class="wcs_navitem" href="search.html"><svg class="wcs_icon"><use href="#wcs_ic-search"></use></svg><span class="wcs_navlabel">搜索</span></a>
+      <a class="wcs_navitem" href="profile.html"><svg class="wcs_icon"><use href="#wcs_ic-user"></use></svg><span class="wcs_navlabel">我的</span></a>
+    </nav>
+  </div>
+
+  <script src="js/common.js"></script>
+  <script src="js/index.js"></script>
+</body>
+</html>

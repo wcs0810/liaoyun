@@ -167,9 +167,15 @@
     /* 非 /api/ 请求（图片、JSON 快照、字体等）直接放行 */
     if (url.indexOf('/api/') === -1) return WCS_REAL_FETCH(input, init);
 
-    /* 写操作在静态站不可用：给出明确提示而不是报错 */
+    /* 写操作：先尝试真实后端（本地开发可正常登录 / 收藏），
+       只有后端不存在（静态托管）时才返回友好提示 */
     if (method !== 'GET') {
-      return Promise.resolve(wcs_fail(503, '演示站为静态快照，登录 / 收藏 / 后台等写操作请在本地启动 Node 后端体验'));
+      return WCS_REAL_FETCH(input, init).then(function (res) {
+        if (res.ok) return res;
+        return wcs_fail(503, '演示站为静态快照，登录 / 收藏 / 后台等写操作请在本地启动 Node 后端体验');
+      }).catch(function () {
+        return wcs_fail(503, '演示站为静态快照，登录 / 收藏 / 后台等写操作请在本地启动 Node 后端体验');
+      });
     }
 
     return WCS_REAL_FETCH(input, init).then(function (res) {

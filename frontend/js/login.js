@@ -34,7 +34,14 @@
         wcs_setToken(r.data.token);
         wcs_setUser(r.data.user);
         wcs_toast('登录成功');
-        setTimeout(() => location.href = wcs_query('from') === 'premium' ? 'premium.html#profile' : 'profile.html', 600);
+        /* 登录后按角色跳默认首页：admin 进后台仪表盘，user 进个人中心 */
+        setTimeout(function () {
+          if (r.data.user && r.data.user.role === 'admin') {
+            location.href = '/admin/index.html';
+          } else {
+            location.href = wcs_query('from') === 'premium' ? 'premium.html#profile' : 'profile.html';
+          }
+        }, 600);
       } else {
         wcs_toast(r.msg || '登录失败');
       }

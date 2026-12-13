@@ -64,6 +64,12 @@ function wcs_getUser() {
 }
 function wcs_setUser(u) { localStorage.setItem('wcs_user', JSON.stringify(u)); }
 function wcs_isLogin() { return !!wcs_getToken(); }
+/* 角色判断（以 localStorage 中后端下发的 role 为准；伪造无效，后端会二次校验） */
+function wcs_getRole() {
+  const u = wcs_getUser();
+  return u && u.role ? u.role : 'user';
+}
+function wcs_isAdmin() { return wcs_getRole() === 'admin'; }
 /* 退出登录：先通知后端注销令牌并清除管理员 Cookie，再清理本地登录态 */
 function wcs_logout() {
   const token = wcs_getToken();
@@ -72,6 +78,82 @@ function wcs_logout() {
   if (token) {
     fetch('/api/user/logout', { method: 'POST', headers: { 'Authorization': 'Bearer ' + token } }).catch(() => {});
   }
+}
+
+/* ============ 未登录写操作拦截 ============ */
+/* 任何需要登录才能产生"用户归属"的数据写入（打卡/收藏/修复归档/测验等），
+   必须先走这个守卫；未登录时返回 false，调用方据此阻止 localStorage.setItem 写入。
+   msg：弹窗提示；link：可选，点击跳转登录页。 */
+function wcs_needLogin(msg) {
+  if (wcs_isLogin()) return true;
+  wcs_toast(msg || '请先登录后再操作');
+  return false;
+}
+
+/* ============ 全局路由守卫 ============ */
+/* role 参数：
+   null / 'public' — 不强制登录，但 admin 已登录访问普通页面仍会被拦
+   'user'          — 仅允许已登录（user 或 admin 均可进）
+   'admin'         — 仅允许 admin
+   自动判断当前页面是否属于 /admin/ 后台（路径以 /admin 或 /admin/ 开头或包含 admin/ 片段） */
+function wcs_isAdminPath(path) {
+  var p = (path || location.pathname).replace(/\\/g, '/').toLowerCase();
+  return /(^|\/)admin(\/|$)/.test(p);
+}
+function wcs_guard(role) {
+  var path = location.pathname + location.search;
+  var isAdminPath = wcs_isAdminPath(path);
+  var isLoginPage = /(^|\/)(login|register)\.html$/i.test(path);
+  var token = wcs_getToken();
+  var user = wcs_getUser();
+  var currentRole = wcs_getRole();
+  var loggedIn = !!(token && user);
+
+  /* —— admin 已登录却跑到普通前台页面：直接踢回后台仪表盘 —— */
+  if (loggedIn && currentRole === 'admin' && !isAdminPath && !isLoginPage) {
+    wcs_toast('管理员账号请从后台入口登录');
+    setTimeout(function () { location.replace('/admin/index.html'); }, 400);
+    return false;
+  }
+
+  /* —— 普通用户已登录却跑到 admin 后台页面：踢回 premium.html 并清本地登录态 —— */
+  if (loggedIn && currentRole !== 'admin' && isAdminPath) {
+    wcs_toast('当前账号无管理员权限');
+    wcs_logout();
+    setTimeout(function () { location.replace('../premium.html'); }, 400);
+    return false;
+  }
+
+  /* —— role='admin' 显式守卫：无 token 或非 admin —— */
+  if (role === 'admin') {
+    if (!loggedIn) {
+      wcs_toast('请先登录管理员账号');
+      location.replace('/admin/login.html?from=' + encodeURIComponent(path));
+      return false;
+    }
+    if (currentRole !== 'admin') {
+      wcs_toast('当前账号无管理员权限');
+      wcs_logout();
+      setTimeout(function () { location.replace('/admin/login.html'); }, 400);
+      return false;
+    }
+  }
+
+  /* —— role='user' 显式守卫：必须已登录 —— */
+  if (role === 'user' && !loggedIn) {
+    wcs_toast('请先登录');
+    location.replace(isAdminPath ? '/admin/login.html?from=' + encodeURIComponent(path) : 'login.html?from=' + encodeURIComponent(path));
+    return false;
+  }
+
+  /* —— 已登录却还停在登录/注册页：自动跳转到该角色的默认首页 —— */
+  if (loggedIn && isLoginPage) {
+    if (currentRole === 'admin') location.replace('/admin/index.html');
+    else location.replace('profile.html');
+    return false;
+  }
+
+  return true;
 }
 
 /* ============ 统一 fetch 封装（响应格式 {code,msg,data}） ============ */
@@ -161,3 +243,5 @@ function wcs_renderFooter() {
 
 /* ============ 初始化 ============ */
 document.addEventListener('DOMContentLoaded', wcs_injectSprite);
+/* 页面加载即启用角色守卫：admin 锁后台、普通用户锁前台、未登录自动回登录页 */
+document.addEventListener('DOMContentLoaded', function () { wcs_guard(); });

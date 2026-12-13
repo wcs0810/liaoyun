@@ -8,20 +8,35 @@ const wcs_admin_nav = [
   { key: 'users', label: '用户管理', href: 'users.html' },
 ];
 
-/* 登录态校验：无 token 直接回登录页（服务端另有 Cookie 页面拦截） */
+/* 登录态 + 角色校验：无 token 或角色非 admin 均回登录页
+   （服务端另有 Cookie + role 双重拦截作为最终防线） */
 function wcs_admin_guard() {
-  if (!wcs_getToken()) {
+  const token = wcs_getToken();
+  const user = wcs_getUser();
+  if (!token || !user) {
+    wcs_toast('请先登录管理员账号');
     location.replace('login.html');
+    return false;
+  }
+  if (user.role !== 'admin') {
+    wcs_toast('当前账号无管理员权限');
+    /* 普通用户误入后台：清掉本地登录态，避免前端继续显示"已登录" */
+    wcs_logout();
+    location.replace('../premium.html');
     return false;
   }
   return true;
 }
 
-/* 请求封装：401 统一回登录页 */
+/* 请求封装：401 统一回登录页；403 说明 token 对应角色不是 admin */
 async function wcs_admin_api(path, options) {
   const res = await wcs_api(path, options);
   if (res && res.code === 401) {
     location.replace('login.html');
+  } else if (res && res.code === 403) {
+    wcs_toast(res.msg || '无权限访问');
+    wcs_logout();
+    location.replace('../premium.html');
   }
   return res;
 }

@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0">
+<title>辽宁文化遗产地图 · 辽韵</title>
+<link rel="stylesheet" href="css/wangchuansong.css">
+<style>
+  /* ====== 全屏地图独特布局：无底部 tab，顶栏极简 ====== */
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; height: 100%; background: #0d1b2a; color: #e0e1dd; font-family: "PingFang SC", "Microsoft YaHei", sans-serif; overflow: hidden; }
+  body { display: flex; flex-direction: column; }
+
+  /* 顶栏 */
+  .wcs_map_top { flex: 0 0 56px; display: flex; align-items: center; padding: 0 20px; background: linear-gradient(90deg, #1b263b, #0d1b2a); border-bottom: 1px solid rgba(255,255,255,.08); }
+  .wcs_map_logo { width: 36px; height: 36px; border-radius: 50%; background: radial-gradient(circle at 30% 30%, #f5d06c, #b08942); display: flex; align-items: center; justify-content: center; font-weight: 700; color: #1b1b1b; font-size: 18px; }
+  .wcs_map_title { margin-left: 12px; font-size: 16px; font-weight: 600; }
+  .wcs_map_sub { margin-left: 8px; font-size: 12px; color: #778da9; }
+  .wcs_map_back { margin-left: auto; color: #778da9; text-decoration: none; font-size: 13px; padding: 6px 14px; border: 1px solid rgba(255,255,255,.15); border-radius: 20px; transition: .2s; }
+  .wcs_map_back:hover { background: rgba(255,255,255,.08); color: #e0e1dd; }
+
+  /* 主地图 + 侧栏 */
+  .wcs_map_body { flex: 1; display: flex; min-height: 0; }
+  .wcs_map_stage { flex: 1; position: relative; background: radial-gradient(ellipse at 30% 20%, #1b3a4b 0%, #0d1b2a 70%); overflow: hidden; }
+  .wcs_map_side { flex: 0 0 320px; background: #1b263b; border-left: 1px solid rgba(255,255,255,.06); display: flex; flex-direction: column; min-height: 0; }
+
+  /* SVG 地图 */
+  .wcs_map_svg { width: 100%; height: 100%; }
+  .wcs_map_svg .province-fill { fill: rgba(245,208,108,.06); stroke: rgba(245,208,108,.35); stroke-width: 1.2; }
+  .wcs_map_svg .water { fill: rgba(69,123,157,.12); }
+  .wcs_city_marker { cursor: pointer; transition: .2s; }
+  .wcs_city_marker circle.base { fill: #f5d06c; fill-opacity: .25; stroke: #f5d06c; stroke-width: 1; }
+  .wcs_city_marker circle.core { fill: #f5d06c; stroke: #0d1b2a; stroke-width: 1.5; }
+  .wcs_city_marker text { fill: #e0e1dd; font-size: 10px; font-weight: 500; text-anchor: middle; pointer-events: none; }
+  .wcs_city_marker.active circle.base { fill: rgba(224,90,90,.35); stroke: #e05a5a; }
+  .wcs_city_marker.active circle.core { fill: #e05a5a; }
+  .wcs_city_marker.active text { fill: #e05a5a; font-weight: 700; }
+  .wcs_city_marker:hover circle.base { fill-opacity: .45; }
+  .wcs_city_marker.pulse circle.core { animation: wcs_pulse 2.2s infinite; }
+  @keyframes wcs_pulse { 0%,100%{r:5} 50%{r:7} }
+
+  /* 脉冲环 */
+  .wcs_map_svg .pulse-ring { fill: none; stroke: #f5d06c; stroke-width: 1; opacity: .6; animation: wcs_ring 2s infinite; transform-origin: center; transform-box: fill-box; }
+  @keyframes wcs_ring { 0% { r: 5; opacity: .8 } 100% { r: 20; opacity: 0 } }
+
+  /* 侧栏 */
+  .wcs_side_head { padding: 16px 18px 10px; border-bottom: 1px solid rgba(255,255,255,.06); }
+  .wcs_side_head h3 { margin: 0 0 4px; font-size: 14px; color: #f5d06c; letter-spacing: 1px; }
+  .wcs_side_head .stat { font-size: 12px; color: #778da9; }
+  .wcs_side_city_list { flex: 1; overflow-y: auto; padding: 6px 0; }
+  .wcs_side_city { padding: 12px 18px; cursor: pointer; border-left: 3px solid transparent; transition: .15s; display: flex; justify-content: space-between; align-items: center; }
+  .wcs_side_city:hover { background: rgba(255,255,255,.04); }
+  .wcs_side_city.active { background: rgba(224,90,90,.12); border-left-color: #e05a5a; }
+  .wcs_side_city .name { font-size: 13px; font-weight: 500; }
+  .wcs_side_city .cnt { font-size: 11px; color: #778da9; }
+  .wcs_side_city.active .cnt { color: #e05a5a; }
+
+  /* 选中城市详情（侧栏下半） */
+  .wcs_side_detail { flex: 0 0 220px; border-top: 1px solid rgba(255,255,255,.08); background: rgba(0,0,0,.15); padding: 14px 16px; overflow-y: auto; }
+  .wcs_side_detail .city-name { font-size: 15px; font-weight: 600; color: #f5d06c; margin-bottom: 10px; }
+  .wcs_side_item { display: flex; align-items: center; padding: 8px 0; border-bottom: 1px dashed rgba(255,255,255,.05); cursor: pointer; transition: .15s; }
+  .wcs_side_item:hover { color: #f5d06c; padding-left: 4px; }
+  .wcs_side_item .dot { width: 6px; height: 6px; border-radius: 50%; background: #f5d06c; margin-right: 8px; flex-shrink: 0; }
+  .wcs_side_item .t { font-size: 12px; line-height: 1.5; }
+
+  /* 信息面板（底部浮层） */
+  .wcs_map_info { position: absolute; left: 50%; bottom: 24px; transform: translateX(-50%); background: rgba(27,38,59,.95); backdrop-filter: blur(8px); border: 1px solid rgba(245,208,108,.25); border-radius: 14px; padding: 16px 22px; max-width: 520px; box-shadow: 0 12px 36px rgba(0,0,0,.5); opacity: 0; pointer-events: none; transition: .3s; display: flex; gap: 16px; align-items: center; }
+  .wcs_map_info.show { opacity: 1; pointer-events: auto; }
+  .wcs_map_info .thumb { width: 72px; height: 72px; border-radius: 8px; background: rgba(245,208,108,.15); flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 28px; overflow: hidden; }
+  .wcs_map_info .thumb img { width: 100%; height: 100%; object-fit: cover; }
+  .wcs_map_info .info { flex: 1; min-width: 0; }
+  .wcs_map_info .t { font-size: 15px; font-weight: 600; margin-bottom: 4px; color: #f5d06c; }
+  .wcs_map_info .d { font-size: 12px; line-height: 1.6; color: #a9b4c2; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .wcs_map_info .more { font-size: 12px; color: #778da9; cursor: pointer; white-space: nowrap; padding: 6px 12px; border: 1px solid rgba(255,255,255,.15); border-radius: 16px; text-decoration: none; transition: .15s; }
+  .wcs_map_info .more:hover { background: rgba(245,208,108,.15); color: #f5d06c; border-color: #f5d06c; }
+
+  /* 加载态 */
+  .wcs_map_loading { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 14px; color: #778da9; }
+  .wcs_map_loading.hide { display: none; }
+
+  /* 省界网格装饰 */
+  .wcs_grid_lines { stroke: rgba(255,255,255,.04); stroke-width: 1; }
+</style>
+</head>
+<body>
+
+<!-- 顶栏 -->
+<div class="wcs_map_top">
+  <div class="wcs_map_logo">韵</div>
+  <div class="wcs_map_title">辽宁文化遗产地图</div>
+  <div class="wcs_map_sub">发现 · 按城市浏览</div>
+  <a class="wcs_map_back" href="premium.html">← 返回互动主应用</a>
+</div>
+
+<!-- 主体 -->
+<div class="wcs_map_body">
+
+  <!-- 地图区 -->
+  <div class="wcs_map_stage" id="wcs_map_stage">
+    <div class="wcs_map_loading" id="wcs_map_loading">加载地图数据中...</div>
+    <svg class="wcs_map_svg" viewBox="0 0 800 560" preserveAspectRatio="xMidYMid meet" id="wcs_map_svg">
+      <!-- 海洋网格装饰 -->
+      <defs>
+        <linearGradient id="provinceGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="rgba(245,208,108,.08)"/>
+          <stop offset="100%" stop-color="rgba(245,208,108,.02)"/>
+        </linearGradient>
+      </defs>
+
+      <!-- 背景网格 -->
+      <g opacity="0.4">
+        <line class="wcs_grid_lines" x1="0" y1="100" x2="800" y2="100"/>
+        <line class="wcs_grid_lines" x1="0" y1="200" x2="800" y2="200"/>
+        <line class="wcs_grid_lines" x1="0" y1="300" x2="800" y2="300"/>
+        <line class="wcs_grid_lines" x1="0" y1="400" x2="800" y2="400"/>
+        <line class="wcs_grid_lines" x1="0" y1="500" x2="800" y2="500"/>
+        <line class="wcs_grid_lines" x1="100" y1="0" x2="100" y2="560"/>
+        <line class="wcs_grid_lines" x1="200" y1="0" x2="200" y2="560"/>
+        <line class="wcs_grid_lines" x1="300" y1="0" x2="300" y2="560"/>
+        <line class="wcs_grid_lines" x1="400" y1="0" x2="400" y2="560"/>
+        <line class="wcs_grid_lines" x1="500" y1="0" x2="500" y2="560"/>
+        <line class="wcs_grid_lines" x1="600" y1="0" x2="600" y2="560"/>
+        <line class="wcs_grid_lines" x1="700" y1="0" x2="700" y2="560"/>
+      </g>
+
+      <!-- 渤海（左下蓝色区域） -->
+      <path class="water" d="M 0 400 Q 150 380 280 420 Q 350 440 400 480 L 400 560 L 0 560 Z"/>
+      <!-- 黄海（右下蓝色区域） -->
+      <path class="water" d="M 550 380 Q 650 420 700 460 L 700 560 L 800 560 L 800 200 Q 720 280 680 340 Z"/>
+
+      <!-- 辽宁省简化省界（多边形） -->
+      <path class="province-fill" fill="url(#provinceGrad)"
+            d="M 280 60 L 360 55 L 440 70 L 500 95 L 540 140 L 560 190 L 580 240 L 560 280 L 500 310 L 440 340 L 400 370 L 360 380 L 300 370 L 260 340 L 220 310 L 180 270 L 160 220 L 180 170 L 200 120 L 240 85 Z"/>
+
+      <!-- 黄海渤海分界老铁山提示 -->
+      <line stroke="rgba(245,208,108,.3)" stroke-width="1" stroke-dasharray="4 4" x1="420" y1="280" x2="460" y2="420"/>
+      <text fill="rgba(245,208,108,.55)" font-size="9" x="465" y="380">黄渤海分界</text>
+
+      <!-- 城市坐标点（由 JS 动态渲染，留空） -->
+      <g id="wcs_city_group"></g>
+
+      <!-- 地图说明角标 -->
+      <g transform="translate(20,20)" opacity=".7">
+        <circle cx="6" cy="6" r="4" fill="#f5d06c"/>
+        <text x="16" y="10" fill="#a9b4c2" font-size="10">已录入文化遗产的城市</text>
+      </g>
+    </svg>
+
+    <!-- 底部信息卡 -->
+    <div class="wcs_map_info" id="wcs_map_info">
+      <div class="thumb" id="wcs_map_info_thumb">🏛️</div>
+      <div class="info">
+        <div class="t" id="wcs_map_info_title">沈阳故宫</div>
+        <div class="d" id="wcs_map_info_intro">清代初期皇宫，世界文化遗产。</div>
+      </div>
+      <a class="more" id="wcs_map_info_link" href="#">查看详情 →</a>
+    </div>
+  </div>
+
+  <!-- 右侧栏 -->
+  <aside class="wcs_map_side">
+    <div class="wcs_side_head">
+      <h3>辽宁 · 十四市</h3>
+      <div class="stat"><span id="wcs_side_stat_cities">0</span> 市 · <span id="wcs_side_stat_total">0</span> 项文化遗产</div>
+    </div>
+    <div class="wcs_side_city_list" id="wcs_side_city_list"></div>
+    <div class="wcs_side_detail" id="wcs_side_detail">
+      <div style="font-size:12px;color:#778da9;text-align:center;padding:20px 0;">点击地图或左侧城市<br>查看该市文化遗产</div>
+    </div>
+  </aside>
+</div>
+
+<script src="js/common.js"></script>
+<script src="js/wcs-static-api.js"></script>
+<script>
+/* ============ 辽宁文化遗产地图（独特界面：全屏 SVG + 城市坐标点） ============ */
+/* 姓名：王传淞（wcs-810）｜学号：810｜时间：2026-12-10｜v2 改为后端驱动 */
+
+let wcs_cityList = [];       /* /api/culture/cities 返回的城市 + 坐标 + count */
+let wcs_cityDetail = {};    /* 按 cityId 缓存 /api/culture/city/:id 返回的完整 items */
+let wcs_activeCity = null;
+
+/* ===== 渲染城市点（直接吃后端返回的坐标 + count） ===== */
+function wcs_renderCityMarkers() {
+  const g = document.getElementById('wcs_city_group');
+  g.innerHTML = '';
+
+  /* 先画脉冲环（只画有内容的城市） */
+  wcs_cityList.forEach(function (c) {
+    if (!c.count) return;
+    const pulse = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+    pulse.setAttribute('class', 'pulse-ring');
+    pulse.setAttribute('cx', c.x); pulse.setAttribute('cy', c.y); pulse.setAttribute('r', 5);
+    g.appendChild(pulse);
+  });
+
+  /* 画城市点 */
+  wcs_cityList.forEach(function (c) {
+    const gCity = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+    gCity.setAttribute('class', 'wcs_city_marker' + (c.count ? ' pulse' : ''));
+    gCity.dataset.cityId = c.id;
+
+    const base = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+    base.setAttribute('class', 'base');
+    base.setAttribute('cx', c.x); base.setAttribute('cy', c.y); base.setAttribute('r', 12);
+    base.style.opacity = c.count ? '1' : '0.3';
+
+    const core = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+    core.setAttribute('class', 'core');
+    core.setAttribute('cx', c.x); core.setAttribute('cy', c.y); core.setAttribute('r', 5);
+    core.style.opacity = c.count ? '1' : '0.4';
+
+    const txt = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+    txt.setAttribute('x', c.x); txt.setAttribute('y', c.y + 28);
+    txt.textContent = c.name + (c.count ? ' · ' + c.count : '');
+
+    gCity.appendChild(base); gCity.appendChild(core); gCity.appendChild(txt);
+    gCity.addEventListener('click', function () { wcs_selectCity(c.id); });
+    g.appendChild(gCity);
+  });
+}
+
+/* ===== 侧栏城市列表 ===== */
+function wcs_renderSidebar(meta) {
+  const list = document.getElementById('wcs_side_city_list');
+  list.innerHTML = '';
+
+  wcs_cityList.forEach(function (c) {
+    const div = document.createElement('div');
+    div.className = 'wcs_side_city';
+    div.dataset.cityId = c.id;
+    div.innerHTML = '<div class="name">' + c.name + '</div><div class="cnt">' + (c.count ? c.count + ' 项' : '—') + '</div>';
+    div.addEventListener('click', function () { wcs_selectCity(c.id); });
+    list.appendChild(div);
+  });
+
+  document.getElementById('wcs_side_stat_cities').textContent = meta.withContent;
+  document.getElementById('wcs_side_stat_total').textContent = meta.total;
+}
+
+/* ===== 选中城市（拉后端完整内容） ===== */
+async function wcs_selectCity(cityId) {
+  wcs_activeCity = cityId;
+  const city = wcs_cityList.find(function (c) { return c.id === cityId; });
+  if (!city) return;
+
+  /* 地图高亮 */
+  document.querySelectorAll('.wcs_city_marker').forEach(function (el) {
+    el.classList.toggle('active', el.dataset.cityId === cityId);
+  });
+  document.querySelectorAll('.wcs_side_city').forEach(function (el) {
+    el.classList.toggle('active', el.dataset.cityId === cityId);
+  });
+
+  /* 缓存有就用缓存，没有就拉一次 */
+  let items = wcs_cityDetail[cityId];
+  if (!items) {
+    try {
+      const r = await fetch('/api/culture/city/' + cityId);
+      const j = await r.json();
+      if (j.code === 0) wcs_cityDetail[cityId] = j.data.list;
+      items = j.data.list;
+    } catch (e) {
+      items = [];
+    }
+  }
+
+  const detail = document.getElementById('wcs_side_detail');
+  if (!items.length) {
+    detail.innerHTML = '<div style="font-size:12px;color:#778da9;text-align:center;padding:20px 0;">' + city.name + '<br>暂未录入文化遗产</div>';
+    document.getElementById('wcs_map_info').classList.remove('show');
+    return;
+  }
+  detail.innerHTML = '<div class="city-name">' + city.name + ' · ' + items.length + ' 项</div>' +
+    items.map(function (it) {
+      return '<div class="wcs_side_item" data-id="' + it.id + '"><div class="dot"></div><div class="t">' + it.title + '</div></div>';
+    }).join('');
+  detail.querySelectorAll('.wcs_side_item').forEach(function (el) {
+    el.addEventListener('click', function () { wcs_showInfo(Number(el.dataset.id)); });
+  });
+
+  wcs_showInfo(items[0].id);
+}
+
+/* ===== 底部信息卡 ===== */
+function wcs_showInfo(id) {
+  /* 从已缓存的任意 cityDetail 里找 */
+  let it = null;
+  Object.keys(wcs_cityDetail).forEach(function (cid) {
+    (wcs_cityDetail[cid] || []).forEach(function (x) {
+      if (x.id === id) it = x;
+    });
+  });
+  if (!it) return;
+  const box = document.getElementById('wcs_map_info');
+  const thumb = document.getElementById('wcs_map_info_thumb');
+  if (it.image) thumb.innerHTML = '<img src="' + it.image + '" alt="">';
+  else thumb.textContent = ['🏛️','🏔️','🍜','🎭','📜','💎'][id % 6];
+  document.getElementById('wcs_map_info_title').textContent = it.title;
+  document.getElementById('wcs_map_info_intro').textContent = it.intro || '暂无简介';
+  document.getElementById('wcs_map_info_link').href = 'detail.html?id=' + id;
+  box.classList.add('show');
+}
+
+/* ===== 加载数据 ===== */
+async function wcs_load() {
+  try {
+    const r = await fetch('/api/culture/cities');
+    const j = await r.json();
+    if (j.code !== 0 || !j.data) throw new Error('load fail');
+
+    wcs_cityList = j.data.list;
+    wcs_renderCityMarkers();
+    wcs_renderSidebar({ withContent: j.data.withContent, total: j.data.total });
+
+    /* 默认选中有内容的第一个市 */
+    const firstCity = wcs_cityList.find(function (c) { return c.count > 0; });
+    if (firstCity) wcs_selectCity(firstCity.id);
+
+  } catch (e) {
+    document.getElementById('wcs_map_loading').textContent = '加载失败：' + e.message;
+  }
+  document.getElementById('wcs_map_loading').classList.add('hide');
+}
+
+document.addEventListener('DOMContentLoaded', wcs_load);
+</script>
+</body>
+</html>

@@ -9,6 +9,7 @@ const categoryController = require('../controllers/categoryController');
 const contentController = require('../controllers/contentController');
 const userController = require('../controllers/userController');
 const aiController = require('../controllers/aiController');
+const cultureController = require('../controllers/cultureController');
 const { wcs_requireUser } = require('../middlewares/auth');
 
 const router = express.Router();
@@ -29,5 +30,12 @@ router.get('/user/info', wcs_requireUser, userController.wcs_info);
 
 /* AI 文化助手 */
 router.post('/ai/chat', wcs_requireUser, aiController.wcs_chat);
+
+/* 文化地图 + 文化对比（为 map.html / compare.html 提供） */
+router.get('/culture/cities', cultureController.wcs_cities);
+router.get('/culture/city/:cityId', cultureController.wcs_cityContents);
+router.get('/culture/all', cultureController.wcs_all);
+router.get('/culture/compare', cultureController.wcs_compare);
+router.get('/culture/related/:id', cultureController.wcs_related);
 
 module.exports = router;

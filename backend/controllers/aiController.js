@@ -1,10 +1,13 @@
 /**
- * AI 文化助手控制器（阿里云百炼 · 通义千问；未配置密钥时使用本地知识库兜底）
+ * AI 文化助手控制器
+ * provider 优先级：硅基流动（SiliconFlow）> 阿里云百炼（DashScope）> 本地知识库兜底
  * 姓名：王传淞（wcs-810）｜学号：810｜时间：2026-12-07｜大模型：DeepSeek-V4.1-Flash
+ * 后续改动：2026-12-10 增加 SiliconFlow 主 provider 支持
  */
 'use strict';
 
 const https = require('https');
+const http = require('http');
 const { wcs_ok, wcs_fail } = require('../utils/response');
 
 /* 本地知识库兜底答案 */
@@ -23,25 +26,38 @@ function wcs_localAnswer(q) {
   return '关于"' + q + '"，建议在"搜索"页查找相关内容，或询问：沈阳故宫、锅包肉、满族剪纸、二人转、本溪水洞、红海滩等辽宁文化主题。';
 }
 
-/* 调用百炼兼容接口 */
-function wcs_callDashScope(question) {
+/**
+ * 通用 OpenAI 兼容接口调用（SiliconFlow、DashScope compatible 模式等均支持）
+ * @param {string} hostname  e.g. 'api.siliconflow.cn'
+ * @param {string} path      e.g. '/v1/chat/completions'
+ * @param {string} apiKey    Bearer token
+ * @param {string} model     模型名
+ * @param {string} question  用户问题
+ * @returns {Promise<{answer:string|null, source:string, error?:string}>}
+ */
+function wcs_callOpenAICompatible(hostname, path, apiKey, model, question) {
   return new Promise((resolve) => {
     const payload = JSON.stringify({
-      model: process.env.DASHSCOPE_MODEL || 'qwen-plus',
+      model,
       messages: [
-        { role: 'system', content: '你是"辽韵"辽宁文化助手的智能客服，请用简洁准确的中文介绍辽宁的风景、美食、民俗与非遗。' },
+        { role: 'system', content: '你是"辽韵"辽宁文化助手的智能客服，请用简洁准确的中文（150 字以内）介绍辽宁的风景、美食、民俗与非遗。' },
         { role: 'user', content: question },
       ],
+      temperature: 0.6,
+      max_tokens: 512,
     });
-    const req = https.request({
-      hostname: 'dashscope.aliyuncs.com',
-      path: '/compatible-mode/v1/chat/completions',
+    const isHttps = /^https$/i.test(process.env.NODE_SILICON_PROTOCOL || 'https') || hostname !== '127.0.0.1';
+    const lib = isHttps ? https : http;
+    const req = lib.request({
+      hostname,
+      path,
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'Authorization': 'Bearer ' + process.env.DASHSCOPE_API_KEY,
+        'Authorization': 'Bearer ' + apiKey,
         'Content-Length': Buffer.byteLength(payload),
       },
+      timeout: 15000,
     }, (r) => {
       let raw = '';
       r.on('data', (c) => { raw += c; });
@@ -49,13 +65,15 @@ function wcs_callDashScope(question) {
         try {
           const j = JSON.parse(raw);
           const msg = j.choices && j.choices[0] && j.choices[0].message;
-          resolve(msg ? msg.content : null);
-        } catch {
-          resolve(null);
+          if (msg && msg.content) resolve({ answer: String(msg.content).trim(), source: 'siliconflow' });
+          else resolve({ answer: null, source: 'siliconflow', error: j.error ? (j.error.message || JSON.stringify(j.error)) : 'no content' });
+        } catch (e) {
+          resolve({ answer: null, source: 'siliconflow', error: 'parse fail: ' + raw.slice(0, 200) });
         }
       });
     });
-    req.on('error', () => resolve(null));
+    req.on('timeout', () => { req.destroy(); resolve({ answer: null, source: 'siliconflow', error: 'timeout' }); });
+    req.on('error', (e) => resolve({ answer: null, source: 'siliconflow', error: e.message }));
     req.write(payload);
     req.end();
   });
@@ -65,10 +83,32 @@ function wcs_callDashScope(question) {
 async function wcs_chat(req, res) {
   const question = String((req.body || {}).question || '').trim();
   if (!question) return res.json(wcs_fail(400, '问题不能为空'));
+
   let answer = null;
-  if (process.env.DASHSCOPE_API_KEY) answer = await wcs_callDashScope(question);
-  const source = answer ? 'dashscope' : 'local';
-  if (!answer) answer = wcs_localAnswer(question);
+  let source = 'local';
+
+  /* 优先级 1：硅基流动 SiliconFlow（OpenAI 兼容） */
+  if (process.env.SILICONFLOW_API_KEY) {
+    const model = process.env.SILICONFLOW_MODEL || 'deepseek-chat';
+    const r = await wcs_callOpenAICompatible('api.siliconflow.cn', '/v1/chat/completions', process.env.SILICONFLOW_API_KEY, model, question);
+    if (r.answer) { answer = r.answer; source = r.source; }
+    else console.warn('[ai] SiliconFlow fail:', r.error);
+  }
+
+  /* 优先级 2：阿里云百炼 DashScope（兼容模式，走同一个通用函数） */
+  if (!answer && process.env.DASHSCOPE_API_KEY) {
+    const model = process.env.DASHSCOPE_MODEL || 'qwen-plus';
+    const r = await wcs_callOpenAICompatible('dashscope.aliyuncs.com', '/compatible-mode/v1/chat/completions', process.env.DASHSCOPE_API_KEY, model, question);
+    if (r.answer) { answer = r.answer; source = 'dashscope'; }
+    else console.warn('[ai] DashScope fail:', r.error);
+  }
+
+  /* 兜底：本地知识库 */
+  if (!answer) {
+    answer = wcs_localAnswer(question);
+    source = 'local';
+  }
+
   res.json(wcs_ok({ answer, source }));
 }
 

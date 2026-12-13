@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0">
+<title>文化对比 · 辽韵</title>
+<link rel="stylesheet" href="css/wangchuansong.css">
+<style>
+  /* ====== 双栏对比独特布局 ====== */
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; height: 100%; background: #f7f3ec; color: #2c2117; font-family: "PingFang SC","Microsoft YaHei",sans-serif; }
+  body { display: flex; flex-direction: column; min-height: 100vh; }
+
+  /* 顶栏 */
+  .wcs_cmp_top { flex: 0 0 54px; display: flex; align-items: center; padding: 0 24px; background: #2c2117; color: #f5d06c; gap: 14px; }
+  .wcs_cmp_top .logo { width: 32px; height: 32px; border-radius: 50%; background: radial-gradient(circle at 30% 30%, #f5d06c, #b08942); display:flex; align-items:center; justify-content:center; font-weight:700; color:#1b1b1b; }
+  .wcs_cmp_top h1 { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: 2px; }
+  .wcs_cmp_top .sub { font-size: 12px; color: #a99682; }
+  .wcs_cmp_top a.back { margin-left: auto; color: #a99682; text-decoration: none; font-size: 13px; }
+  .wcs_cmp_top a.back:hover { color: #f5d06c; }
+
+  /* 工具栏 */
+  .wcs_cmp_toolbar { flex: 0 0 auto; display: flex; align-items: center; gap: 12px; padding: 14px 24px; background: #ede5d8; border-bottom: 1px solid #d6c8b3; flex-wrap: wrap; }
+  .wcs_cmp_toolbar label { font-size: 12px; color: #6b5b47; min-width: 48px; }
+  .wcs_cmp_toolbar select { padding: 7px 12px; border: 1px solid #c4b59d; border-radius: 6px; background: #fff; font-size: 13px; min-width: 220px; color: #2c2117; }
+  .wcs_cmp_toolbar select:focus { outline: none; border-color: #b08942; box-shadow: 0 0 0 3px rgba(176,137,66,.15); }
+  .wcs_cmp_toolbar .vs { font-size: 20px; font-weight: 700; color: #b08942; padding: 0 4px; }
+  .wcs_cmp_toolbar .cat-filter { margin-left: 8px; }
+  .wcs_cmp_toolbar .cat-filter select { min-width: 120px; }
+  .wcs_cmp_toolbar .actions { margin-left: auto; display: flex; gap: 8px; }
+  .wcs_cmp_toolbar button { padding: 7px 14px; border-radius: 6px; font-size: 12px; cursor: pointer; transition: .15s; border: 1px solid #c4b59d; background: #fff; color: #2c2117; }
+  .wcs_cmp_toolbar button:hover { border-color: #b08942; color: #b08942; }
+  .wcs_cmp_toolbar button.primary { background: #2c2117; color: #f5d06c; border-color: #2c2117; }
+  .wcs_cmp_toolbar button.primary:hover { background: #b08942; color: #fff; border-color: #b08942; }
+
+  /* 对比主体 */
+  .wcs_cmp_main { flex: 1; display: grid; grid-template-columns: 1fr 40px 1fr; min-height: 0; overflow: hidden; }
+
+  /* 单个面板 */
+  .wcs_cmp_pane { overflow-y: auto; border-right: 1px solid #d6c8b3; background: #faf6ef; }
+  .wcs_cmp_pane:last-child { border-right: none; background: #f7f1e6; }
+  .wcs_cmp_pane.empty { display: flex; align-items: center; justify-content: center; color: #a99682; font-size: 14px; }
+
+  /* 中间差异指示器 */
+  .wcs_cmp_mid { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; background: #ede5d8; border-right: 1px solid #d6c8b3; }
+  .wcs_cmp_mid .mid-dot { width: 30px; height: 30px; border-radius: 50%; background: #2c2117; color: #f5d06c; font-weight: 700; font-size: 11px; display: flex; align-items: center; justify-content: center; }
+  .wcs_cmp_mid .mid-label { font-size: 10px; color: #6b5b47; writing-mode: vertical-rl; letter-spacing: 2px; }
+
+  /* 面板内容 */
+  .wcs_cmp_hero { padding: 20px; }
+  .wcs_cmp_img { width: 100%; height: 200px; border-radius: 10px; background: linear-gradient(135deg, #f5d06c 0%, #b08942 100%); display: flex; align-items: center; justify-content: center; font-size: 48px; margin-bottom: 14px; overflow: hidden; }
+  .wcs_cmp_img img { width: 100%; height: 100%; object-fit: cover; }
+  .wcs_cmp_title { font-size: 20px; font-weight: 700; color: #2c2117; margin-bottom: 6px; }
+  .wcs_cmp_cat { display: inline-block; padding: 3px 10px; border-radius: 12px; background: rgba(176,137,66,.15); color: #8b6914; font-size: 11px; margin-bottom: 12px; }
+  .wcs_cmp_intro { font-size: 13px; line-height: 1.8; color: #5a4838; margin-bottom: 16px; padding: 12px 14px; background: rgba(176,137,66,.08); border-radius: 8px; border-left: 3px solid #b08942; }
+
+  /* 对比区块 */
+  .wcs_cmp_block { padding: 18px 20px; border-top: 1px dashed #d6c8b3; }
+  .wcs_cmp_block .block-title { font-size: 12px; color: #8b6914; font-weight: 600; margin-bottom: 10px; letter-spacing: 1px; }
+  .wcs_cmp_block .block-body { font-size: 13px; line-height: 1.8; color: #3a2f24; white-space: pre-wrap; word-break: break-word; }
+
+  /* 历史对比底部抽屉 */
+  .wcs_cmp_history { flex: 0 0 120px; background: #ede5d8; border-top: 1px solid #d6c8b3; padding: 10px 24px; overflow-x: auto; }
+  .wcs_cmp_history .h-title { font-size: 12px; color: #6b5b47; margin-bottom: 6px; display: flex; align-items: center; gap: 6px; }
+  .wcs_cmp_history .h-title button { margin-left: auto; padding: 2px 8px; font-size: 11px; border: none; background: transparent; color: #a99682; cursor: pointer; }
+  .wcs_cmp_history .h-title button:hover { color: #b08942; }
+  .wcs_cmp_history .h-scroll { display: flex; gap: 10px; padding-bottom: 4px; }
+  .wcs_cmp_history .h-item { flex-shrink: 0; padding: 8px 12px; background: #fff; border-radius: 6px; border: 1px solid #d6c8b3; font-size: 12px; cursor: pointer; color: #2c2117; display: flex; align-items: center; gap: 8px; transition: .15s; }
+  .wcs_cmp_history .h-item:hover { border-color: #b08942; transform: translateY(-2px); }
+  .wcs_cmp_history .h-item .arrow { color: #b08942; font-weight: 700; }
+  .wcs_cmp_history .h-empty { color: #a99682; font-size: 12px; font-style: italic; }
+
+  /* 关键词差异高亮 */
+  .wcs_diff { background: rgba(224,90,90,.15); color: #c0392b; padding: 1px 3px; border-radius: 3px; font-weight: 600; }
+  .wcs_same { background: rgba(46,204,113,.12); padding: 1px 3px; border-radius: 3px; }
+
+  /* 加载态 */
+  .wcs_cmp_loading { flex: 1; display: flex; align-items: center; justify-content: center; color: #a99682; font-size: 14px; }
+
+  /* 分隔虚线 */
+  .wcs_cmp_divider { height: 1px; background: linear-gradient(90deg, transparent, #d6c8b3, transparent); margin: 8px 20px; }
+
+  /* 响应式：窄屏叠放 */
+  @media (max-width: 900px) {
+    .wcs_cmp_main { grid-template-columns: 1fr 1fr; }
+    .wcs_cmp_mid { display: none; }
+    .wcs_cmp_pane { border-right: 1px solid #d6c8b3; }
+  }
+</style>
+</head>
+<body>
+
+<div class="wcs_cmp_top">
+  <div class="logo">韵</div>
+  <h1>文化对比</h1>
+  <div class="sub">并排展示 · 差异高亮</div>
+  <a class="back" href="premium.html">← 返回互动主应用</a>
+</div>
+
+<div class="wcs_cmp_toolbar">
+  <label>A</label>
+  <select id="wcs_sel_a"><option value="">— 请选择 A —</option></select>
+  <div class="vs">⚡</div>
+  <select id="wcs_sel_b"><option value="">— 请选择 B —</option></select>
+  <div class="cat-filter">
+    <label>分类</label>
+    <select id="wcs_sel_cat">
+      <option value="0">全部分类</option>
+    </select>
+  </div>
+  <div class="actions">
+    <button id="wcs_btn_swap">⇄ 交换</button>
+    <button id="wcs_btn_rand">🎲 随机一组</button>
+    <button id="wcs_btn_save" class="primary">⭐ 收藏对比</button>
+  </div>
+</div>
+
+<div class="wcs_cmp_main">
+  <!-- A 面板 -->
+  <div class="wcs_cmp_pane" id="wcs_pane_a">
+    <div class="wcs_cmp_hero" id="wcs_a_hero">
+      <div style="color:#a99682;font-size:14px;text-align:center;padding:60px 0;">请在上方选择左侧条目 A</div>
+    </div>
+  </div>
+  <!-- 中间差异条 -->
+  <div class="wcs_cmp_mid" id="wcs_mid">
+    <div class="mid-dot" id="wcs_mid_d">VS</div>
+    <div class="mid-label" id="wcs_mid_l">文化差异</div>
+  </div>
+  <!-- B 面板 -->
+  <div class="wcs_cmp_pane" id="wcs_pane_b">
+    <div class="wcs_cmp_hero" id="wcs_b_hero">
+      <div style="color:#a99682;font-size:14px;text-align:center;padding:60px 0;">请在上方选择右侧条目 B</div>
+    </div>
+  </div>
+</div>
+
+<!-- 对比历史 -->
+<div class="wcs_cmp_history">
+  <div class="h-title">
+    ⏱ 最近对比
+    <button id="wcs_btn_clear_hist">清空</button>
+  </div>
+  <div class="h-scroll" id="wcs_hist_list"><span class="h-empty">暂无历史对比记录</span></div>
+</div>
+
+<script src="js/common.js"></script>
+<script src="js/wcs-static-api.js"></script>
+<script>
+/* ============ 文化对比工具（独特界面：双栏并排 + 差异高亮） ============ */
+/* 姓名：王传淞（wcs-810）｜学号：810｜时间：2026-12-10｜v2 后端接口驱动 */
+
+let wcs_dropdown = [];     /* /api/culture/all —— 下拉框选项 */
+let wcs_cats = [];          /* 分类 */
+let wcs_curA = null, wcs_curB = null;   /* 当前对比的完整条目（带 detail） */
+let wcs_curAnalysis = null;              /* 后端返回的词汇分析结果 */
+
+/* ======= 加载下拉选项 + 分类（轻量） ======= */
+async function wcs_load() {
+  try {
+    const [allRes, catRes] = await Promise.all([
+      fetch('/api/culture/all').then(r => r.json()),
+      fetch('/api/category/list').then(r => r.json()),
+    ]);
+    if (allRes.code !== 0 || catRes.code !== 0) throw new Error('load fail');
+    wcs_dropdown = allRes.data.list;
+    wcs_cats = catRes.data || [];
+
+    const catSel = document.getElementById('wcs_sel_cat');
+    wcs_cats.forEach(function (c) {
+      const opt = document.createElement('option');
+      opt.value = c.id; opt.textContent = c.name; catSel.appendChild(opt);
+    });
+
+    wcs_refreshSelOptions();
+    wcs_renderHistory();
+
+    /* 默认：前两条（或同分类前两条） */
+    const firstCat = wcs_cats[0];
+    let aId, bId;
+    if (firstCat) {
+      const catItems = wcs_dropdown.filter(function (x) { return x.category_id === firstCat.id; });
+      if (catItems.length >= 2) { aId = catItems[0].id; bId = catItems[1].id; document.getElementById('wcs_sel_cat').value = firstCat.id; }
+    }
+    if (!aId || !bId) { aId = wcs_dropdown[0].id; bId = wcs_dropdown[1].id; }
+    document.getElementById('wcs_sel_a').value = aId;
+    document.getElementById('wcs_sel_b').value = bId;
+    wcs_loadCompare(aId, bId);
+  } catch (e) {
+    document.body.innerHTML = '<div style="color:#a99682;padding:40px;text-align:center;">加载失败：' + e.message + '</div>';
+  }
+}
+
+/* ======= 拉后端对比接口 ======= */
+async function wcs_loadCompare(aId, bId) {
+  if (!aId || !bId) return;
+  try {
+    const r = await fetch('/api/culture/compare?a=' + aId + '&b=' + bId);
+    const j = await r.json();
+    if (j.code !== 0) throw new Error(j.message || 'compare fail');
+    wcs_curA = j.data.a;
+    wcs_curB = j.data.b;
+    wcs_curAnalysis = j.data.analysis;
+    wcs_render();
+  } catch (e) {
+    document.body.innerHTML = '<div style="color:#a99682;padding:40px;text-align:center;">对比失败：' + e.message + '</div>';
+  }
+}
+
+/* ======= 根据分类过滤下拉 ======= */
+function wcs_refreshSelOptions() {
+  const catId = parseInt(document.getElementById('wcs_sel_cat').value, 10) || 0;
+  const items = catId ? wcs_dropdown.filter(function (x) { return x.category_id === catId; }) : wcs_dropdown;
+  const catMap = {}; wcs_cats.forEach(function (c) { catMap[c.id] = c.name; });
+  ['a', 'b'].forEach(function (k) {
+    const sel = document.getElementById('wcs_sel_' + k);
+    const cur = sel.value;
+    sel.innerHTML = '<option value="">— 请选择 —</option>';
+    items.forEach(function (it) {
+      const opt = document.createElement('option');
+      opt.value = it.id;
+      opt.textContent = '[' + (catMap[it.category_id] || '其他') + '] ' + it.title;
+      if (String(it.id) === String(cur)) opt.selected = true;
+      sel.appendChild(opt);
+    });
+  });
+}
+
+/* ======= 渲染单个面板 ======= */
+function wcs_renderPane(which, item) {
+  const pane = document.getElementById('wcs_pane_' + which);
+  if (!item) {
+    pane.innerHTML = '<div class="wcs_cmp_hero"><div style="color:#a99682;font-size:14px;text-align:center;padding:60px 0;">请选择条目</div></div>';
+    return;
+  }
+  const cat = wcs_cats.find(function (c) { return c.id === item.category_id; });
+  const thumbEmoji = ['🏛️','🏔️','🍜','🎭','📜','💎','🎨','🎵','🏺'][item.category_id % 9];
+
+  pane.innerHTML =
+    '<div class="wcs_cmp_hero">' +
+      '<div class="wcs_cmp_img">' + (item.image ? '<img src="' + item.image + '" alt="">' : thumbEmoji) + '</div>' +
+      '<div class="wcs_cmp_title">' + item.title + '</div>' +
+      (cat ? '<div class="wcs_cmp_cat">' + cat.name + '</div>' : '') +
+      '<div class="wcs_cmp_intro" id="wcs_intro_' + which + '">' + (item.intro || '暂无简介') + '</div>' +
+    '</div>' +
+    '<div class="wcs_cmp_divider"></div>' +
+    '<div class="wcs_cmp_block">' +
+      '<div class="block-title">详细介绍</div>' +
+      '<div class="block-body" id="wcs_detail_' + which + '">' + (item.detail || item.intro || '暂无介绍') + '</div>' +
+    '</div>' +
+    '<div class="wcs_cmp_block">' +
+      '<div class="block-title">元信息</div>' +
+      '<div class="block-body" style="font-size:12px;color:#8b7a60;">' +
+        '排序权重：' + (item.sort || 0) +
+        '<br><a href="detail.html?id=' + item.id + '" style="color:#b08942;text-decoration:none;">→ 在详情页查看</a>' +
+      '</div>' +
+    '</div>';
+}
+
+/* ======= 差异高亮（直接吃后端返回的词汇集合） ======= */
+function wcs_highlightDiff() {
+  if (!wcs_curAnalysis) return;
+  const onlyA = wcs_curAnalysis.onlyA || [];
+  const onlyB = wcs_curAnalysis.onlyB || [];
+
+  function wcs_mark(node, terms) {
+    if (!node || !terms.length) return;
+    let html = node.innerHTML;
+    terms.forEach(function (t) {
+      const safe = t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const re = new RegExp(safe, 'g');
+      html = html.replace(re, '<span class="wcs_diff">' + t + '</span>');
+    });
+    node.innerHTML = html;
+  }
+
+  wcs_mark(document.getElementById('wcs_intro_a'), onlyA);
+  wcs_mark(document.getElementById('wcs_detail_a'), onlyA);
+  wcs_mark(document.getElementById('wcs_intro_b'), onlyB);
+  wcs_mark(document.getElementById('wcs_detail_b'), onlyB);
+
+  /* 中间差异条：后端算的 similarity 是 Jaccard 共同率，用 100 - sim 当差异率 */
+  const diffPct = 100 - (wcs_curAnalysis.similarity || 0);
+  document.getElementById('wcs_mid_d').textContent = diffPct + '%';
+  document.getElementById('wcs_mid_l').textContent =
+    onlyA.length + ' 词独有　' + (wcs_curAnalysis.intersection || []).length + ' 词共同　' + onlyB.length + ' 词独有';
+}
+
+/* ======= 主渲染 ======= */
+function wcs_render() {
+  wcs_renderPane('a', wcs_curA);
+  wcs_renderPane('b', wcs_curB);
+  wcs_highlightDiff();
+  wcs_renderHistory();
+}
+
+/* ======= 历史记录（localStorage + 可选后端持久化入口预留） ======= */
+function wcs_histKey() { return 'wcs_cmp_history'; }
+function wcs_saveHistory() {
+  if (!wcs_curA || !wcs_curB || wcs_curA.id === wcs_curB.id) return;
+  try {
+    let h = JSON.parse(localStorage.getItem(wcs_histKey()) || '[]');
+    h = h.filter(function (x) { return !(x.a === wcs_curA.id && x.b === wcs_curB.id) && !(x.a === wcs_curB.id && x.b === wcs_curA.id); });
+    h.unshift({ a: wcs_curA.id, b: wcs_curB.id, t: Date.now() });
+    h = h.slice(0, 10);
+    localStorage.setItem(wcs_histKey(), JSON.stringify(h));
+  } catch (e) {}
+}
+function wcs_renderHistory() {
+  const box = document.getElementById('wcs_hist_list');
+  let h = []; try { h = JSON.parse(localStorage.getItem(wcs_histKey()) || '[]'); } catch (e) {}
+  if (!h.length) { box.innerHTML = '<span class="h-empty">暂无历史对比记录</span>'; return; }
+  box.innerHTML = h.map(function (r) {
+    const a = wcs_dropdown.find(function (x) { return x.id === r.a; });
+    const b = wcs_dropdown.find(function (x) { return x.id === r.b; });
+    if (!a || !b) return '';
+    return '<div class="h-item" data-a="' + a.id + '" data-b="' + b.id + '">' +
+      '<span>' + a.title + '</span><span class="arrow">⚡</span><span>' + b.title + '</span></div>';
+  }).join('');
+  box.querySelectorAll('.h-item').forEach(function (el) {
+    el.addEventListener('click', function () {
+      wcs_loadCompare(Number(el.dataset.a), Number(el.dataset.b));
+      document.getElementById('wcs_sel_a').value = el.dataset.a;
+      document.getElementById('wcs_sel_b').value = el.dataset.b;
+    });
+  });
+}
+
+/* ======= 事件绑定 ======= */
+document.addEventListener('DOMContentLoaded', function () {
+  wcs_load();
+
+  document.getElementById('wcs_sel_cat').addEventListener('change', wcs_refreshSelOptions);
+
+  document.getElementById('wcs_sel_a').addEventListener('change', function () {
+    const v = Number(this.value); if (!v) return;
+    if (wcs_curB) wcs_loadCompare(v, wcs_curB.id);
+  });
+  document.getElementById('wcs_sel_b').addEventListener('change', function () {
+    const v = Number(this.value); if (!v) return;
+    if (wcs_curA) wcs_loadCompare(wcs_curA.id, v);
+  });
+
+  document.getElementById('wcs_btn_swap').addEventListener('click', function () {
+    if (!wcs_curA || !wcs_curB) return;
+    const tmp = wcs_curA.id;
+    document.getElementById('wcs_sel_a').value = wcs_curB.id;
+    document.getElementById('wcs_sel_b').value = tmp;
+    wcs_loadCompare(wcs_curB.id, tmp);
+  });
+
+  document.getElementById('wcs_btn_rand').addEventListener('click', async function () {
+    const catId = parseInt(document.getElementById('wcs_sel_cat').value, 10) || 0;
+    const pool = catId ? wcs_dropdown.filter(function (x) { return x.category_id === catId; }) : wcs_dropdown;
+    if (pool.length < 2) { wcs_toast('当前分类条目太少'); return; }
+    const i = Math.floor(Math.random() * pool.length);
+    /* 拿第一个当 A，B 用后端相关推荐更合理 */
+    let bId;
+    try {
+      const r = await fetch('/api/culture/related/' + pool[i].id + '?limit=4');
+      const j = await r.json();
+      if (j.code === 0 && j.data.list.length) {
+        const rels = j.data.list.filter(function (x) { return x.id !== pool[i].id; });
+        if (rels.length) bId = rels[Math.floor(Math.random() * rels.length)].id;
+      }
+    } catch (e) { /* 后端挂了就用本地随机 */ }
+    if (!bId) {
+      let j = Math.floor(Math.random() * pool.length);
+      while (j === i) j = Math.floor(Math.random() * pool.length);
+      bId = pool[j].id;
+    }
+    document.getElementById('wcs_sel_a').value = pool[i].id;
+    document.getElementById('wcs_sel_b').value = bId;
+    wcs_loadCompare(pool[i].id, bId);
+  });
+
+  document.getElementById('wcs_btn_save').addEventListener('click', function () {
+    if (!wcs_needLogin('请先登录后收藏对比')) return;
+    wcs_saveHistory();
+    wcs_toast('对比已收藏');
+  });
+
+  document.getElementById('wcs_btn_clear_hist').addEventListener('click', function () {
+    localStorage.removeItem(wcs_histKey());
+    wcs_renderHistory();
+  });
+});
+</script>
+</body>
+</html>

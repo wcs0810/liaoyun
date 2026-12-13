@@ -614,6 +614,25 @@
           </div>
           <div class="wcs_dcard_arrow">›</div>
         </div>
+        <!-- 新增：两个独特外部界面入口 -->
+        <a class="wcs_dcard wcs_btn_press" href="map.html" style="text-decoration:none;color:inherit;">
+          <img class="wcs_dcard_img" src="images/img_001.jpg" alt="文化地图">
+          <div class="wcs_dcard_body">
+            <h4>文化遗产地图</h4>
+            <p>全屏 SVG 辽宁省地图，按城市浏览文化遗产分布</p>
+            <span>全屏地图 · 城市坐标点</span>
+          </div>
+          <div class="wcs_dcard_arrow">›</div>
+        </a>
+        <a class="wcs_dcard wcs_btn_press" href="compare.html" style="text-decoration:none;color:inherit;">
+          <img class="wcs_dcard_img" src="images/img_035.jpg" alt="文化对比">
+          <div class="wcs_dcard_body">
+            <h4>文化对比</h4>
+            <p>双栏并排展示，差异词自动高亮，收藏对比历史</p>
+            <span>双栏对比 · 差异高亮</span>
+          </div>
+          <div class="wcs_dcard_arrow">›</div>
+        </a>
       </div>
     </main>
 
@@ -1116,6 +1135,8 @@ function wcs_render_daily() {
     '</div>';
   wcs_el('#wcs_daily_btn').addEventListener('click', function (e) {
     e.stopPropagation();
+    /* 未登录时打卡不会生成归属记录，必须拦截 */
+    if (!wcs_needLogin('请先登录后打卡')) return;
     const s = wcs_daily_state();
     if (s.checked) { window.liaoToast('今天已打过卡，明天再来～'); return; }
     let streak = 1;
@@ -1344,6 +1365,8 @@ function wcs_fav_has(name) {
   return wcs_favs().some(f => f.name === name);
 }
 function wcs_fav_toggle(it) {
+  /* 未登录禁止收藏：收藏需要归属于用户账号 */
+  if (!wcs_needLogin('请先登录后收藏')) return false;
   let favs = wcs_favs();
   const exists = favs.some(f => f.name === it.name);
   if (exists) {
@@ -1954,6 +1977,8 @@ function wcs_repair_log() {
   } catch (e) { return []; }
 }
 function wcs_repair_log_add(rec) {
+  /* 未登录禁止归档：修复记录需要归属于用户账号 */
+  if (!wcs_needLogin('请先登录后归档修复记录')) return false;
   const list = wcs_repair_log();
   list.unshift(rec);
   try {
@@ -2823,23 +2848,34 @@ function wcs_cal_render() {
     html += '<div class="wcs_cal_day' + cls + tCls + '">' + d + '</div>';
   }
   html += '</div>';
-  // 连续/最长统计
+  // 连续/最长统计（today 先归一化到 00:00，避免时分秒干扰差值判断）
+  const tNorm = new Date(today.getFullYear(), today.getMonth(), today.getDate());
   const sorted = dates.slice().sort();
-  let streak = 0, longest = 0, cur = 0, prev = null;
+  let longest = 0, curRun = 0, prev = null;
   sorted.forEach(function (k) {
     const d = new Date(k + 'T00:00:00');
     if (prev) {
-      const diff = (d - prev) / 864e5;
-      cur = diff === 1 ? cur + 1 : 1;
-    } else { cur = 1; }
-    longest = Math.max(longest, cur);
+      const diff = Math.round((d - prev) / 864e5);
+      curRun = diff === 1 ? curRun + 1 : 1;
+    } else { curRun = 1; }
+    longest = Math.max(longest, curRun);
     prev = d;
   });
-  const lastKey = sorted.length ? sorted[sorted.length - 1] : '';
-  if (lastKey) {
+  /* 当前连续：从"今天/昨天"往前数，每天都有打卡才算；否则为 0 */
+  let streak = 0;
+  if (sorted.length) {
+    const lastKey = sorted[sorted.length - 1];
     const ld = new Date(lastKey + 'T00:00:00');
-    const diff = (today - ld) / 864e5;
-    streak = diff <= 1 ? sorted.length : 0;
+    const gap = Math.round((tNorm - ld) / 864e5);
+    if (gap <= 1) {
+      /* 最近一次是今天或昨天，回溯连续段 */
+      let prevD = ld; streak = 1;
+      for (let i = sorted.length - 2; i >= 0; i--) {
+        const d = new Date(sorted[i] + 'T00:00:00');
+        if (Math.round((prevD - d) / 864e5) === 1) { streak++; prevD = d; }
+        else break;
+      }
+    }
   }
   html += '<div class="wcs_cal_stat">' +
     '<div><b>' + streak + '</b><span>当前连续（天）</span></div>' +
@@ -2948,8 +2984,11 @@ function wcs_ai_send() {
 
 /* 测验最佳成绩记录（阶段5补充） */
 function wcs_quiz_save_best(pct) {
+  /* 未登录禁止写成绩：最佳成绩归属于用户账号 */
+  if (!wcs_needLogin('请先登录后保存测验成绩')) return false;
   const old = parseInt(localStorage.getItem('wcs_quiz_best') || '0', 10);
   if (pct > old) localStorage.setItem('wcs_quiz_best', String(pct));
+  return true;
 }
 
 /* ---------- 3D 立体展示弹层（补丁2，本地 CSS 3D 引擎 + 文物知识点） ---------- */
@@ -3266,6 +3305,12 @@ function wcs_ach_unlocked() {
   return wcs_achievements.filter(a => a.cond(s));
 }
 function wcs_stats_track(patch) {
+  /* 字段级守卫：被动浏览（viewedNames/catsViewed/videos）允许未登录写入；
+     主动操作计数（repaired/favs/quizBestSec 等）需要登录 */
+  const NEED_LOGIN_KEYS = ['repaired', 'repairedKinds', 'repairBestSec', 'favsCount', 'quizBestSec', 'lastRepairAt'];
+  const needsLogin = Object.keys(patch || {}).some(k => NEED_LOGIN_KEYS.indexOf(k) >= 0);
+  if (needsLogin && !wcs_isLogin()) return null;
+
   const s = wcs_stats();
   const before = wcs_ach_unlocked().map(a => a.id);
   Object.assign(s, patch);
@@ -3613,5 +3658,7 @@ wcs_render_grid();
 wcs_el('#wcs_ai_send').addEventListener('click', wcs_ai_send);
 wcs_el('#wcs_ai_input').addEventListener('keydown', function (e) { if (e.key === 'Enter') wcs_ai_send(); });
 </script>
+  <script src="js/common.js"></script>
+  <script src="js/wcs-static-api.js"></script>
 </body>
 </html>

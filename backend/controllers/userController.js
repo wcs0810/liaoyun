@@ -8,7 +8,7 @@ const model = require('../models/userModel');
 const auth = require('../middlewares/auth');
 const { wcs_ok, wcs_fail, wcs_pageArgs } = require('../utils/response');
 
-/* POST /api/user/register —— 注册 */
+/* POST /api/user/register —— 注册（角色由后端强制为 user，不信任前端传入的 role） */
 async function wcs_register(req, res) {
   const b = req.body || {};
   const username = String(b.username || '').trim();
@@ -18,8 +18,12 @@ async function wcs_register(req, res) {
   if (password.length < 6) return res.json(wcs_fail(400, '密码长度至少 6 位'));
   if (await model.wcs_findByUsername(username)) return res.json(wcs_fail(400, '用户名已存在'));
   const r = await model.wcs_create(username, password, nickname);
-  const token = auth.wcs_issueToken({ id: r.insertId, username, nickname });
-  res.json(wcs_ok({ token, user: { id: r.insertId, username, nickname } }, '注册成功'));
+  /* 注册用户一律为普通角色 user，禁止绕过后端提升权限 */
+  const token = auth.wcs_issueToken({ id: r.insertId, username, nickname, role: 'user' });
+  res.json(wcs_ok({
+    token,
+    user: { id: r.insertId, username, nickname, role: 'user' },
+  }, '注册成功'));
 }
 
 /* POST /api/user/login —— 登录（管理员额外下发 Cookie） */
@@ -31,9 +35,13 @@ async function wcs_login(req, res) {
   if (!user || !model.wcs_verifyPassword(password, user.password)) {
     return res.json(wcs_fail(400, '用户名或密码错误'));
   }
+  /* 登录鉴权核心：以 DB 中的 wcs_role 为准，不信任任何前端输入 */
   const token = auth.wcs_issueToken(user);
   if (auth.wcs_isAdmin(user)) auth.wcs_setAdminCookie(res, token);
-  res.json(wcs_ok({ token, user: { id: user.id, username: user.username, nickname: user.nickname } }, '登录成功'));
+  res.json(wcs_ok({
+    token,
+    user: { id: user.id, username: user.username, nickname: user.nickname, role: user.role },
+  }, '登录成功'));
 }
 
 /* POST /api/user/logout —— 登出 */
@@ -43,7 +51,7 @@ async function wcs_logout(req, res) {
   res.json(wcs_ok(null, '已退出登录'));
 }
 
-/* GET /api/user/info —— 当前用户 */
+/* GET /api/user/info —— 当前用户（返回 role 供前端路由守卫使用） */
 async function wcs_info(req, res) {
   const row = await model.wcs_findById(req.wcs_user.id);
   if (!row) return res.json(wcs_fail(401, '未登录'));

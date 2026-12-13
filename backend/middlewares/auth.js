@@ -7,13 +7,20 @@
 const crypto = require('crypto');
 const { wcs_fail } = require('../utils/response');
 
-/* 令牌表（进程内有效）：token -> { id, username, nickname } */
+/* 令牌表（进程内有效）：token -> { id, username, nickname, role }
+   role 枚举：user / admin；后端以 DB 写入的 role 为准，不信任前端 */
 const wcs_tokens = new Map();
 const WCS_ADMIN_COOKIE = 'wcs_admin_token';
+const WCS_ROLE_ADMIN = 'admin';
 
 function wcs_issueToken(user) {
   const token = crypto.randomBytes(24).toString('hex');
-  wcs_tokens.set(token, { id: user.id, username: user.username, nickname: user.nickname });
+  wcs_tokens.set(token, {
+    id: user.id,
+    username: user.username,
+    nickname: user.nickname,
+    role: user.role || 'user',
+  });
   return token;
 }
 
@@ -28,10 +35,10 @@ function wcs_userOf(req) {
 }
 
 function wcs_isAdmin(user) {
-  return !!user && user.username === 'admin';
+  return !!user && user.role === WCS_ROLE_ADMIN;
 }
 
-/* 普通用户鉴权 */
+/* 登录鉴权（任何已登录用户均可，不限制角色） */
 function wcs_requireUser(req, res, next) {
   const user = wcs_userOf(req);
   if (!user) return res.status(401).json(wcs_fail(401, '未登录'));
@@ -39,10 +46,11 @@ function wcs_requireUser(req, res, next) {
   next();
 }
 
-/* 管理员鉴权 */
+/* 管理员鉴权：role 必须为 admin */
 function wcs_requireAdmin(req, res, next) {
   const user = wcs_userOf(req);
-  if (!wcs_isAdmin(user)) return res.status(401).json(wcs_fail(401, '未登录或无权限'));
+  if (!user) return res.status(401).json(wcs_fail(401, '未登录'));
+  if (!wcs_isAdmin(user)) return res.status(403).json(wcs_fail(403, '无权限访问管理员功能'));
   req.wcs_user = user;
   next();
 }
@@ -67,10 +75,11 @@ function wcs_adminByCookie(req) {
   return wcs_isAdmin(token ? wcs_tokens.get(token) : null);
 }
 
-/* 后台页面拦截：浏览器直接访问 /admin/*.html 不携带 Authorization 头，故以 Cookie 判定 */
+/* 后台页面拦截：浏览器直接访问 /admin/*.html 不携带 Authorization 头，故以 Cookie 判定；
+   同时要求 token 对应的 role === 'admin'，防止伪造 Cookie 越权 */
 function wcs_adminPageGuard(req, res, next) {
-  const hit = /^\/admin(?:\/(?:index|contents|categories|users)\.html)?\/?$/.test(req.path);
-  if (hit && !wcs_adminByCookie(req)) {
+  const hit = /^\/admin(?:\/(?:index|contents|categories|users|login)\.html)?\/?$/.test(req.path);
+  if (hit && req.path !== '/admin/login.html' && !wcs_adminByCookie(req)) {
     return res.redirect(302, '/admin/login.html');
   }
   next();

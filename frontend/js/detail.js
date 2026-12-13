@@ -13,6 +13,8 @@
   }
   function wcs_isFav(id) { return wcs_getFavs().includes(id); }
   function wcs_toggleFav() {
+    /* 未登录禁止收藏：收藏需要归属于用户账号（detail.js 独立入口，premium.html 另有 wcs_fav_toggle 也已加守卫） */
+    if (!wcs_needLogin('请先登录后收藏')) return;
     if (!wcs_current) return;
     const id = wcs_current.id;
     const favs = wcs_getFavs();

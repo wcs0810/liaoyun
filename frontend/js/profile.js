@@ -7,7 +7,7 @@
 
 (function () {
   function wcs_getFavs() {
-    try { return JSON.parse(localStorage.getItem('wcs_favs') || '[]'); } catch { return []; }
+    try { return JSON.parse(localStorage.getItem(wcs_storageKey('favs')) || '[]'); } catch { return []; }
   }
   async function wcs_loadFavDetail(ids) {
     const out = [];

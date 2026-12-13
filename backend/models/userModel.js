@@ -26,28 +26,28 @@ function wcs_verifyPassword(plain, stored) {
 
 function wcs_findByUsername(username) {
   return wcs_queryOne(
-    'SELECT wcs_id AS id, wcs_username AS username, wcs_password AS password, wcs_nickname AS nickname FROM wcs_user WHERE wcs_username = ?',
+    'SELECT wcs_id AS id, wcs_username AS username, wcs_password AS password, wcs_nickname AS nickname, wcs_role AS role FROM wcs_user WHERE wcs_username = ?',
     [username]
   );
 }
 
 function wcs_findById(id) {
   return wcs_queryOne(
-    'SELECT wcs_id AS id, wcs_username AS username, wcs_nickname AS nickname, wcs_create_time AS create_time FROM wcs_user WHERE wcs_id = ?',
+    'SELECT wcs_id AS id, wcs_username AS username, wcs_nickname AS nickname, wcs_role AS role, wcs_create_time AS create_time FROM wcs_user WHERE wcs_id = ?',
     [id]
   );
 }
 
 function wcs_create(username, password, nickname) {
-  return wcs_execute('INSERT INTO wcs_user (wcs_username, wcs_password, wcs_nickname) VALUES (?, ?, ?)', [
-    username, wcs_hashPassword(password), nickname,
+  return wcs_execute('INSERT INTO wcs_user (wcs_username, wcs_password, wcs_nickname, wcs_role) VALUES (?, ?, ?, ?)', [
+    username, wcs_hashPassword(password), nickname, 'user',
   ]);
 }
 
 function wcs_adminList(kw, size, offset) {
   const like = '%' + kw + '%';
   return wcs_query(
-    `SELECT wcs_id AS id, wcs_username AS username, wcs_nickname AS nickname, wcs_create_time AS create_time
+    `SELECT wcs_id AS id, wcs_username AS username, wcs_nickname AS nickname, wcs_role AS role, wcs_create_time AS create_time
        FROM wcs_user WHERE (? = '' OR wcs_username LIKE ? OR wcs_nickname LIKE ?)
       ORDER BY wcs_id ASC LIMIT ? OFFSET ?`,
     [kw, like, like, size, offset]

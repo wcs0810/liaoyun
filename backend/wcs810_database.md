@@ -105,19 +105,20 @@ CREATE TABLE wcs_user (
   wcs_username VARCHAR(32) NOT NULL COMMENT '登录名',
   wcs_password VARCHAR(255) NOT NULL COMMENT '密码（scrypt 加盐哈希）',
   wcs_nickname VARCHAR(32) NOT NULL DEFAULT '' COMMENT '昵称',
+  wcs_role ENUM('user','admin') NOT NULL DEFAULT 'user' COMMENT '角色：user=普通用户 admin=管理员',
   wcs_create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '注册时间',
   PRIMARY KEY (wcs_id),
   UNIQUE KEY wcs_uk_username (wcs_username)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户表';
 
-INSERT INTO wcs_user (wcs_username, wcs_password, wcs_nickname) VALUES ('admin', '832623b0f139d4e2fd8d0e79d863dc76:75db49da9d82e4e6b6725509bea6138f2693099544d22359eeb61dc15b38b01f59311273f36edc43a5e289066131e2e0096cfa91bef9fa47cd184903340624c4', '管理员');
-INSERT INTO wcs_user (wcs_username, wcs_password, wcs_nickname) VALUES ('wcs810', '20245ee10e94a30ff4b7293380736ec5:1764e036c8b3b66c6bab8875592f375aa0baf0d4aeb1db40278fcd6ffc23615e11c202abd238bb2aab5428992aa346ac3f04c422dd926424816bc2bc771813d0', '王传淞');
-INSERT INTO wcs_user (wcs_username, wcs_password, wcs_nickname) VALUES ('zhangsan', 'e7f6c579a2899ed4b327113386afe40f:0fd416315d66b3697d85a400dcab83f934ba6a3a431599f8e8b711e2f4e2bf17aaed9816651a1247057686e414ccf5c98faa3e5d70187ebbacdcbd54e70e4ffa', '张三');
-INSERT INTO wcs_user (wcs_username, wcs_password, wcs_nickname) VALUES ('lisi', '8f332604411d6560bba8d13574cfb49b:6b3e2b17cd39d848d67cd4cf61237a6d416c12071e0edfbc0e98064e3d90db1c0d553699844121b527d18b88cbc2cb3c05fc51b87d379a6f7d173902780abfa5', '李四');
-INSERT INTO wcs_user (wcs_username, wcs_password, wcs_nickname) VALUES ('wangwu', '91dcd220b7fa9a32f9cbd32d8ac4de66:640f0dd6a66033d726e0b55d80fca43ab1b1932e4beb50dd5f3d40cfde15c7bb7586a2e05f16ab69826899564b4b281857906498cd98dea329e651e3161a3565', '王五');
-INSERT INTO wcs_user (wcs_username, wcs_password, wcs_nickname) VALUES ('zhaoliu', 'aaf5e084e48902a9dc09cf05a931133f:ba1fe2a13a2a76f4540ecdfed50d108aece901d524aff7114cfe3bc4f980d291614a47e0a97fa602c18f3b9104c2f552eef54bab2fe57a0f674dbf83dd98db02', '赵六');
-INSERT INTO wcs_user (wcs_username, wcs_password, wcs_nickname) VALUES ('sunqi', '4b26cf3882c149ab42570d6f7036d404:f34a8ee54e98371aad39f76da0b993f40d6518d559a00698defde554adf7665acd28eaffefc51a68bd16d82e477d6b911c5524d47ef87f970b2eeef5230015f3', '孙七');
-INSERT INTO wcs_user (wcs_username, wcs_password, wcs_nickname) VALUES ('zhouba', '91ef4a38e32bac161922cda11f99d748:6ad9827e2abbb6032f57a9b7d3d79fd8c4335cc427dc9495ff26868884656f69724625fab34de66fd537766309e031dca883ae4474bf649c055bf67cccda3587', '周八');
+INSERT INTO wcs_user (wcs_username, wcs_password, wcs_nickname, wcs_role) VALUES ('admin', '832623b0f139d4e2fd8d0e79d863dc76:75db49da9d82e4e6b6725509bea6138f2693099544d22359eeb61dc15b38b01f59311273f36edc43a5e289066131e2e0096cfa91bef9fa47cd184903340624c4', '管理员', 'admin');
+INSERT INTO wcs_user (wcs_username, wcs_password, wcs_nickname, wcs_role) VALUES ('wcs810', '20245ee10e94a30ff4b7293380736ec5:1764e036c8b3b66c6bab8875592f375aa0baf0d4aeb1db40278fcd6ffc23615e11c202abd238bb2aab5428992aa346ac3f04c422dd926424816bc2bc771813d0', '王传淞', 'user');
+INSERT INTO wcs_user (wcs_username, wcs_password, wcs_nickname, wcs_role) VALUES ('zhangsan', 'e7f6c579a2899ed4b327113386afe40f:0fd416315d66b3697d85a400dcab83f934ba6a3a431599f8e8b711e2f4e2bf17aaed9816651a1247057686e414ccf5c98faa3e5d70187ebbacdcbd54e70e4ffa', '张三', 'user');
+INSERT INTO wcs_user (wcs_username, wcs_password, wcs_nickname, wcs_role) VALUES ('lisi', '8f332604411d6560bba8d13574cfb49b:6b3e2b17cd39d848d67cd4cf61237a6d416c12071e0edfbc0e98064e3d90db1c0d553699844121b527d18b88cbc2cb3c05fc51b87d379a6f7d173902780abfa5', '李四', 'user');
+INSERT INTO wcs_user (wcs_username, wcs_password, wcs_nickname, wcs_role) VALUES ('wangwu', '91dcd220b7fa9a32f9cbd32d8ac4de66:640f0dd6a66033d726e0b55d80fca43ab1b1932e4beb50dd5f3d40cfde15c7bb7586a2e05f16ab69826899564b4b281857906498cd98dea329e651e3161a3565', '王五', 'user');
+INSERT INTO wcs_user (wcs_username, wcs_password, wcs_nickname, wcs_role) VALUES ('zhaoliu', 'aaf5e084e48902a9dc09cf05a931133f:ba1fe2a13a2a76f4540ecdfed50d108aece901d524aff7114cfe3bc4f980d291614a47e0a97fa602c18f3b9104c2f552eef54bab2fe57a0f674dbf83dd98db02', '赵六', 'user');
+INSERT INTO wcs_user (wcs_username, wcs_password, wcs_nickname, wcs_role) VALUES ('sunqi', '4b26cf3882c149ab42570d6f7036d404:f34a8ee54e98371aad39f76da0b993f40d6518d559a00698defde554adf7665acd28eaffefc51a68bd16d82e477d6b911c5524d47ef87f970b2eeef5230015f3', '孙七', 'user');
+INSERT INTO wcs_user (wcs_username, wcs_password, wcs_nickname, wcs_role) VALUES ('zhouba', '91ef4a38e32bac161922cda11f99d748:6ad9827e2abbb6032f57a9b7d3d79fd8c4335cc427dc9495ff26868884656f69724625fab34de66fd537766309e031dca883ae4474bf649c055bf67cccda3587', '周八', 'user');
 
 -- 测试数据说明：8 条分类、50 条内容、8 个用户（admin/admin123 为管理员，wcs810/810810 为普通演示账号）。
 ```

@@ -7,7 +7,10 @@
 const model = require('../models/contentModel');
 const { wcs_ok, wcs_fail, wcs_pageArgs } = require('../utils/response');
 
-/* GET /api/content/list —— 前台分页列表 */
+/* GET /api/content/list —— 前台分页列表
+   入参：page / size / category（分类 id，0 表示全部）
+   返回：{ list, total, page, size }
+   实现：先归一化分页参数（页码≥1、每页 1-50），再分别查当页数据与总数，前端据此渲染分页控件 */
 async function wcs_list(req, res) {
   const a = wcs_pageArgs(req.query);
   const category = Math.max(0, parseInt(req.query.category, 10) || 0);
@@ -23,7 +26,9 @@ async function wcs_detail(req, res) {
   res.json(wcs_ok(row));
 }
 
-/* GET /api/content/search?kw= —— 搜索 */
+/* GET /api/content/search?kw= —— 搜索
+   实现要点：kw 为空时直接返回空结果、不查数据库；非空时 SQL 用 LIKE '%kw%' 同时匹配标题与简介，
+            并单独查一次 COUNT(*) 得到命中总数，保证分页准确 */
 async function wcs_search(req, res) {
   const a = wcs_pageArgs(req.query);
   if (!a.kw) return res.json(wcs_ok({ list: [], total: 0, page: a.page, size: a.size }));
@@ -47,7 +52,8 @@ async function wcs_adminDetail(req, res) {
   res.json(wcs_ok(row));
 }
 
-/* 表单值归一化 */
+/* 表单值归一化：把「请求体 b」与「数据库原值 row」合并成完整记录
+   作用：PUT 是局部更新，前端只传改过的字段时，没传的字段自动沿用原值，避免被清空 */
 function wcs_normalize(b, row) {
   const src = row || {};
   return {

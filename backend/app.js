@@ -3,6 +3,17 @@
  * 姓名：王传淞（wcs-810）｜学号：810｜时间：2026-12-07｜大模型：DeepSeek-V4.1-Flash
  * 技术栈：Node.js + Express + MySQL（mysql2），RESTful + MVC，端口 8810
  * 统一响应：{ code, msg, data }
+ *
+ * 一个请求的完整链路（答辩时可照着讲）：
+ *   1. 浏览器 fetch('/api/content/list?page=1&size=6')
+ *   2. express.json() 解析请求体；cors() 允许跨域（仅课程演示用）
+ *   3. wcs_adminPageGuard：只拦截 /admin/*.html 页面，未登录管理员 302 到后台登录页
+ *   4. 命中路由前缀 /api/admin → routes/admin.js（先过 wcs_requireAdmin 鉴权）
+ *      命中路由前缀 /api        → routes/index.js（读接口公开，部分写接口需 wcs_requireUser）
+ *   5. controller 里做参数校验与归一化 → model 用参数化 SQL（? 占位）查 MySQL，防 SQL 注入
+ *   6. 结果经 wcs_ok / wcs_fail 包装成 { code, msg, data } 返回
+ *   7. 前端 wcs_api() 统一拿到 res.json()，code=0 才渲染页面
+ * 分层职责：app.js 只负责装配；routes 负责路径映射；controllers 管校验与流程；models 只管 SQL。
  */
 'use strict';
 

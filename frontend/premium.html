@@ -1204,9 +1204,19 @@ function wcs_render_grid() {
   const drop = wcs_el('#wcs_search_drop');
   const clearBtn = wcs_el('#wcs_search_clear');
   const idx = [];
-  wcs_daily_pool.forEach(d => idx.push({ name: d.title, desc: d.sub, img: d.img, cat: '辽韵', target: 'yun' }));
-  wcs_quick_data.forEach(q => idx.push({ name: q.title, desc: q.sub, img: q.img, cat: '速览', target: 'qv:' + q.id }));
-  wcs_categories.forEach(c => idx.push({ name: c.name, desc: c.sub, img: c.img, cat: '板块', target: c.id }));
+  /* 索引重建：数据源（每日一宝 / 文化速览）被接口数据覆盖后重新扫描一遍，
+     后台新增的内容会出现在下拉里，删除的内容不会再被搜到 */
+  function wcs_build_index() {
+    idx.length = 0;
+    wcs_daily_pool.forEach(d => idx.push({ name: d.title, desc: d.sub, img: d.img, cat: '辽韵', target: 'yun' }));
+    wcs_quick_data.forEach(q => idx.push({ name: q.title, desc: q.sub, img: q.img, cat: '速览', target: 'qv:' + q.id }));
+    wcs_categories.forEach(c => idx.push({ name: c.name, desc: c.sub, img: c.img, cat: '板块', target: c.id }));
+  }
+  wcs_build_index();
+  window.wcs_search_rebuild = function () {
+    wcs_build_index();
+    if (input.value.trim()) render();
+  };
   function render() {
     const q = input.value.trim().toLowerCase();
     clearBtn.style.display = q ? 'block' : 'none';
@@ -3651,12 +3661,201 @@ function wcs_open_report() {
   }
 })();
 
+/* ============================================================
+ * 远程数据加载（阶段8）：后台内容 → 首页 / 板块页 / 文化地图
+ * 思路：一处集中请求 → 加工 → 原地覆盖静态数组 → 统一重渲染
+ * 接口异常 / code 非 0 / 数据为空：静默保留静态数据兜底，不提示、不白屏
+ * ============================================================ */
+const WCS_FALLBACK_IMG = 'images/img_005.jpg';
+/* 文化地图用 Web 墨卡托瓦片绘制，点位需要经纬度；
+   /api/culture/cities 的 x/y 是 SVG viewBox 800×560 的示意坐标，
+   与真实经纬度不是线性关系（实测偏差可达 2°），因此这里用城市经纬度锚点，
+   城市清单与内容数量仍以 /api/culture/cities 为准 */
+const WCS_CITY_LL = {
+  shenyang: [123.43, 41.80], dalian: [121.61, 38.91], anshan: [123.00, 41.10],
+  fushun: [123.96, 41.88], benxi: [123.77, 41.30], dandong: [124.35, 40.00],
+  jinzhou: [121.13, 41.11], yingkou: [122.24, 40.67], fuxin: [121.67, 42.02],
+  liaoyang: [123.17, 41.27], panjin: [122.07, 41.12], tieling: [123.84, 42.29],
+  chaoyang: [120.45, 41.57], huludao: [120.83, 40.71]
+};
+/* 城市归属关键词：与 backend/models/cultureModel.js 的 WCS_CITY_COORDS.kw 保持一致 */
+const WCS_CITY_KW = [
+  ['shenyang', ['沈阳']], ['dalian', ['大连']], ['anshan', ['鞍山']], ['fushun', ['抚顺']],
+  ['benxi', ['本溪']], ['dandong', ['丹东']], ['jinzhou', ['锦州', '辽西']], ['yingkou', ['营口']],
+  ['fuxin', ['阜新']], ['liaoyang', ['辽阳']], ['panjin', ['盘锦', '红海滩']], ['tieling', ['铁岭']],
+  ['chaoyang', ['朝阳', '牛河梁']], ['huludao', ['葫芦岛', '兴城']]
+];
+/* 分类 id → 地图色标分组（辽景/辽史/辽城 → 辽景，辽韵/辽艺/辽匠 → 辽韵） */
+const WCS_MAP_CAT = { 1: 'jing', 2: 'wei', 3: 'feng', 4: 'yun', 5: 'jing', 6: 'yun', 7: 'yun', 8: 'jing' };
+
+function wcs_trim_text(s, n) {
+  const t = String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
+  return t.length > n ? t.slice(0, n) + '…' : t;
+}
+/* 统一 GET：只认 { code:0, data }，其余情况抛错交给上层回退 */
+async function wcs_api_get(path) {
+  const res = await fetch(path, { headers: { 'Accept': 'application/json' } });
+  if (!res || !res.ok) throw new Error('request failed');
+  const json = await res.json();
+  if (!json || json.code !== 0 || !json.data) throw new Error('bad payload');
+  return json.data;
+}
+/* 内容列表接口单页上限 50，按 total 翻页取全量 */
+async function wcs_fetch_contents() {
+  const out = [];
+  for (let page = 1; page <= 6; page++) {
+    const d = await wcs_api_get('/api/content/list?page=' + page + '&size=50&category=0');
+    const list = (d && d.list) || [];
+    for (let i = 0; i < list.length; i++) out.push(list[i]);
+    const total = Number(d && d.total) || 0;
+    if (!list.length || list.length < 50 || out.length >= total) break;
+  }
+  return out;
+}
+/* 按标题 + 简介匹配城市关键词 */
+function wcs_city_of(it) {
+  const hay = String(it.title || '') + ' ' + String(it.intro || '');
+  for (let i = 0; i < WCS_CITY_KW.length; i++) {
+    const kws = WCS_CITY_KW[i][1];
+    for (let j = 0; j < kws.length; j++) {
+      if (hay.indexOf(kws[j]) > -1) return WCS_CITY_KW[i][0];
+    }
+  }
+  return '';
+}
+/* 首页三块数据：每日一宝 / 文化速览数量 / 四大板块 */
+function wcs_apply_contents(items) {
+  /* 1) 每日一宝候选：按标题去重 */
+  const pool = [];
+  const seen = {};
+  items.forEach(function (it) {
+    const title = String(it.title || '').trim();
+    if (!title || seen[title]) return;
+    seen[title] = 1;
+    pool.push({ title: title, sub: wcs_trim_text(it.intro, 28) || '辽宁文化', img: it.image || WCS_FALLBACK_IMG });
+  });
+  if (!pool.length) return;
+  wcs_daily_pool.splice(0, wcs_daily_pool.length, ...pool);
+
+  /* 2) 文化速览：按分类实时统计（景点=辽景+辽史+辽城，非遗=辽韵+辽艺+辽匠，美食=辽味，民族=辽风） */
+  const cnt = {};
+  items.forEach(function (it) { cnt[it.category_id] = (cnt[it.category_id] || 0) + 1; });
+  const sum = function (ids) { return ids.reduce(function (a, id) { return a + (cnt[id] || 0); }, 0); };
+  const counts = {
+    scenic: sum([1, 5, 8]) + '处',
+    heritage: sum([4, 6, 7]) + '项',
+    food: (cnt[2] || 0) + '道',
+    ethnic: (cnt[3] || 0) + '项'
+  };
+  wcs_quick_data.forEach(function (q) { if (counts[q.id]) q.count = counts[q.id]; });
+  /* 速览抽屉读的是 wcs_extra.quick，数量同步，避免卡片与抽屉对不上 */
+  if (window.wcs_extra && Array.isArray(window.wcs_extra.quick)) {
+    window.wcs_extra.quick.forEach(function (q) { if (counts[q.id]) q.count = counts[q.id]; });
+  }
+
+  /* 3) 四大板块：按分类重建（数据库无 location/type/video 等字段，不编造） */
+  const groups = { scenery: [1, 5, 8], food: [2], folk: [3], heritage: [4, 6, 7] };
+  const next = {};
+  Object.keys(groups).forEach(function (k) {
+    next[k] = items.filter(function (it) { return groups[k].indexOf(it.category_id) > -1; }).map(function (it) {
+      return { id: it.id, name: it.title, desc: it.intro || '', image: it.image || WCS_FALLBACK_IMG };
+    });
+  });
+  window.wcs_cat_data = next;
+}
+/* 文化地图点位：城市锚点 + 该市首条内容 */
+async function wcs_apply_map(items, cities) {
+  const byCity = {};
+  items.forEach(function (it) {
+    const cid = wcs_city_of(it);
+    if (!cid || !WCS_CITY_LL[cid]) return;
+    if (!byCity[cid]) byCity[cid] = [];
+    byCity[cid].push(it);
+  });
+  const order = (cities && cities.length) ? cities.map(function (c) { return c.id; }) : Object.keys(WCS_CITY_LL);
+  const pts = [];
+  order.forEach(function (cid) {
+    const ll = WCS_CITY_LL[cid];
+    const hit = byCity[cid];
+    if (!ll || !hit || !hit.length) return;
+    const first = hit[0];
+    pts.push({
+      name: first.title,
+      cat: WCS_MAP_CAT[first.category_id] || 'jing',
+      x: ll[0],
+      y: ll[1],
+      desc: wcs_trim_text(first.intro, 20) || ('辽宁文化 · ' + hit.length + ' 条内容'),
+      img: first.image || WCS_FALLBACK_IMG
+    });
+  });
+  /* 后端判定城市归属时还看正文，列表接口没有 detail：
+     对「有内容但标题/简介里匹配不到关键词」的城市，按城市接口补一个点位 */
+  const pending = (cities || []).filter(function (c) {
+    return WCS_CITY_LL[c.id] && Number(c.count) > 0 && !byCity[c.id];
+  }).map(function (c) { return c.id; });
+  if (pending.length) {
+    const extra = await Promise.all(pending.map(function (cid) {
+      return wcs_api_get('/api/culture/city/' + cid).then(function (d) {
+        const first = ((d && d.list) || [])[0];
+        if (!first) return null;
+        return {
+          name: first.title,
+          cat: WCS_MAP_CAT[first.category_id] || 'jing',
+          x: WCS_CITY_LL[cid][0],
+          y: WCS_CITY_LL[cid][1],
+          desc: wcs_trim_text(first.intro, 20) || '辽宁文化',
+          img: first.image || WCS_FALLBACK_IMG
+        };
+      }).catch(function () { return null; });
+    }));
+    extra.forEach(function (p) { if (p) pts.push(p); });
+  }
+  if (!pts.length) return;
+  wcs_map_points.splice(0, wcs_map_points.length, ...pts);
+  if (wcs_map_state.inited) wcs_render_map_markers();
+}
+async function wcs_loadRemoteData() {
+  let contents = null, cities = null;
+  try {
+    const r = await Promise.all([
+      wcs_fetch_contents().catch(function () { return null; }),
+      wcs_api_get('/api/culture/cities').then(function (d) { return (d && d.list) || null; }).catch(function () { return null; })
+    ]);
+    contents = r[0];
+    cities = r[1];
+  } catch (e) {
+    contents = null;
+    cities = null;
+  }
+  const items = (contents || []).filter(function (it) { return it && it.title; });
+  if (!items.length) return;   /* 接口无数据：静态数组原样保留 */
+
+  wcs_apply_contents(items);
+  try { await wcs_apply_map(items, cities); } catch (e) {}
+
+  /* 依赖这些数据的视图统一重渲染 */
+  wcs_render_daily();
+  wcs_render_quick();
+  if (window.wcs_search_rebuild) window.wcs_search_rebuild();
+  const catView = wcs_el('#wcs_view_cat');
+  if (catView && catView.style.display !== 'none') {
+    /* 数据已整体替换，旧筛选项不再有效，回到「全部」 */
+    wcs_cat_state.filter = '全部';
+    wcs_render_cat_chips();
+    wcs_render_cat_sort();
+    wcs_render_cat_grid();
+  }
+}
+
 /* ---------- 初始化 ---------- */
 wcs_render_daily();
 wcs_render_quick();
 wcs_render_grid();
 wcs_el('#wcs_ai_send').addEventListener('click', wcs_ai_send);
 wcs_el('#wcs_ai_input').addEventListener('keydown', function (e) { if (e.key === 'Enter') wcs_ai_send(); });
+/* 等 common.js / wcs-static-api.js 执行完再请求：静态站兜底脚本会包装 window.fetch */
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wcs_loadRemoteData);
+else wcs_loadRemoteData();
 </script>
   <script src="js/common.js"></script>
   <script src="js/wcs-static-api.js"></script>
